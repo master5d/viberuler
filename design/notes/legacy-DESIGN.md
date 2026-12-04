@@ -1,6 +1,6 @@
 # viberuler — DESIGN.md
 
-> Наследует `GLOBAL_DESIGN.md` NAUTILUS (C:\telo\Efforts\Ongoing\NAUTILUS\core\desops\GLOBAL_DESIGN.md).
+> Наследует `GLOBAL_DESIGN.md` NAUTILUS (C:\telo\🧭-NAUTILUS\core\desops\GLOBAL_DESIGN.md).
 > Локальные расширения фиксируют ФАКТИЧЕСКУЮ визуальную ДНК проекта; core brand
 > identity не переопределяется без justification (DesOps-Standard.md §4 File Organization).
 
