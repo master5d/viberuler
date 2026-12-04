@@ -12,7 +12,7 @@ tokens: inherit
 
 ## Что это за интерфейс
 
-> Наследует `GLOBAL_DESIGN.md` NAUTILUS (C:\telo\Efforts\Ongoing\NAUTILUS\core\desops\GLOBAL_DESIGN.md). > Локальные расширения фиксируют ФАКТИЧЕСКУЮ визуальную ДНК проекта; core brand > identity не п
+> Наследует `GLOBAL_DESIGN.md` NAUTILUS (C:\telo\🧭-NAUTILUS\core\desops\GLOBAL_DESIGN.md). > Локальные расширения фиксируют ФАКТИЧЕСКУЮ визуальную ДНК проекта; core brand > identity не п
 
 ## Решения
 
@@ -26,7 +26,7 @@ tokens: inherit
 
 ## Доктрина
 
-- `C:\telo\Efforts\Ongoing\NAUTILUS\core\desops\doctrine\INDEX.md`
+- `C:\telo\🧭-NAUTILUS\core\desops\doctrine\INDEX.md`
 
 ## Legacy
 
