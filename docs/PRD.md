@@ -1,6 +1,6 @@
 # viberuler — PRD (продуктовая спецификация)
 
-**Статус:** ЧЕРНОВИК, ждёт утверждения владельцем (правило «Product spec (PRD) and backlog», C:\telo\AGENTS.md).
+**Статус:** ЧЕРНОВИК, ждёт утверждения владельцем (правило «Product spec (PRD) and backlog», корневой AGENTS.md лаборатории).
 · **Автор:** агент (Claude Code) по README, METHODOLOGY, PRIVACY, спекам и коду.
 
 **Как читать пометки.** Каждое утверждение помечено:
