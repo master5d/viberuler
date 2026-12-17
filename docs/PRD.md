@@ -1,0 +1,228 @@
+# viberuler — PRD (продуктовая спецификация)
+
+**Статус:** ЧЕРНОВИК, ждёт утверждения владельцем (правило «Product spec (PRD) and backlog», C:\telo\AGENTS.md).
+· **Автор:** агент (Claude Code) по README, METHODOLOGY, PRIVACY, спекам и коду.
+
+**Как читать пометки.** Каждое утверждение помечено:
+
+- **[код]** — есть в коде, рядом путь;
+- **[спек]** — записано в спеке или плане `docs/superpowers/` (согласованный дизайн), рядом путь;
+- **[док]** — записано в документе репо (`README.md`, `METHODOLOGY.md`, `PRIVACY.md`, `CONTRIBUTING.md`, `LAUNCH.md`,
+  `AGENTS.md`, `docs/launch/`);
+- **[агент]** — предложение или вывод агента, ждёт решения владельца.
+
+Все пути — от корня репо. Спеки и планы в `docs/superpowers/` закоммичены и видны на GitHub. Опорный продуктовый
+спек — `docs/superpowers/specs/2026-07-07-viberuler-design.md` (далее «design»); этот PRD его не заменяет, а сводит
+с более поздними срезами.
+
+## 1. Проблема и зачем
+
+- AI-кодинг расходует токены, но разработчик не видит, сколько и насколько эффективно: токены «как фишки казино»,
+  номинированы так, чтобы трата не ощущалась тратой денег; viberuler — «окошко кассира», переводит фишки обратно в
+  доллары API-эквивалента. [док: `README.md` «What it does»]
+- Конкуренты меряют объём или деньги: tokscale ранжирует по объёму токенов, viberank — по потраченным долларам,
+  WakaTime обслуживает команды; эффективность и отгруженный результат не меряет никто. Позиционирование: «they rank
+  whales, we rank sharpshooters». [спек: `docs/superpowers/specs/2026-07-08-viberuler-v0.3-epic.md` Thesis]
+- Инструменты «сократи токены Claude Code до 90%» не публикуют методику своих процентов; viberuler занимает позицию
+  арбитра: «those tools *treat*, viberuler *measures*». [спек: `docs/superpowers/specs/2026-07-27-waste-oracle-design.md`]
+- Формулировка продукта: «The benchmark for vibe coders» — локальный скан машины, VIBE SCORE, заголовочная метрика
+  **tokens per dollar**. [док: `README.md`; спек: design, One-liner]
+- Тон: мем-фасад (ранги, ачивки, «Bureau of Vibe Measurement») поверх строгой, проверяемой методики. [спек: design
+  «Decisions»; `docs/superpowers/specs/2026-07-09-viberuler-bureau-revamp-design.md` Goal]
+
+## 2. Пользователи и их задачи
+
+| Кто | Основание | Задачи |
+|---|---|---|
+| Разработчик, который пишет код с AI-агентами (Claude Code, Codex, Cursor, Gemini CLI, Cline-семейство) | [док: `README.md`; код: `packages/cli/src/collectors/`] | узнать свой расход и tok/$; получить карточку для скриншота; месячный Wrapped; встроить счёт в statusline |
+| Тот же разработчик как владелец «рига» (настроек агента) | [док: `README.md` «Rig audit»] | `audit`: кэш, усиление контекста, холодный контекст, мёртвые MCP-серверы, классы потерь контекста, сравнение окон до/после |
+| Участник публичного лидерборда | [док: `README.md` «The leaderboard»; код: `packages/worker/src/routes/`] | `--submit` через GitHub device flow → сертификат `/u/<login>`, ранг, перцентиль, шаринг (X, LinkedIn, Facebook, Bluesky, Stories) |
+| Зритель чужой карточки | [спек: design «Virality loop»] | увидеть карточку, скопировать `npx viberuler`, запустить — замыкание вирусной петли |
+| Контрибьютор (внешний) | [док: `CONTRIBUTING.md`] | добавить коллектор нового агента (~70 строк и тест) |
+| Пользователь с несколькими агентами и подписками | [док: `README.md` «Multi-agent rigs»] | `--agent-home`, `CODEX_HOME`, `CLAUDE_CONFIG_DIR`; цена по каждой платформе отдельно |
+
+Явно **не пользователь**: работодатель или менеджер, оценивающий сотрудника. «It's a mirror, not a performance
+review» — счёт в перф-ревью перестаёт что-либо измерять. [док: `README.md`]
+
+Пробелы (см. § 8): размер и состав реальной аудитории не зафиксированы; командный режим («Team leaderboards») в
+roadmap открыт и противоречит позиции «mirror, not a performance review» без отдельного решения.
+
+## 3. Цели, не-цели, анти-цели
+
+### Цели
+
+1. Попасть в GitHub trending («project of the day») гик-максималистским релизом. [спек: design Goals 1]
+2. Самоподдерживающаяся вирусная петля: запуск → карточка → шаринг → зритель запускает. [спек: design Goals 2]
+3. Честная, прозрачная методика: мем-фасад, проверяемая математика. [спек: design Goals 3; док: `METHODOLOGY.md`]
+4. Мерить эффективность и отгруженный результат, а не объём: tok/$, токены на строку, ship outcomes.
+   [спек: v0.3-epic Thesis; док: `METHODOLOGY.md` «Shipped efficiency»]
+5. Самый доверенный лидерборд категории: GitHub OAuth, строгая схема payload, серверная проверка правдоподобия.
+   [спек: v0.3-epic; док: `METHODOLOGY.md` §6]
+6. Сократить разрыв воронки «запустил CLI → оказался на борде»: шаринг без OAuth, часы на карточке, понятный
+   submit. [спек: `docs/superpowers/specs/2026-07-27-pre-hn-design.md` §0]
+
+### Не-цели (сознательно вне объёма)
+
+- Платные тарифы, аккаунты кроме GitHub OAuth; веб-генерация счёта (вход только CLI). [спек: design «Non-goals (v1)»]
+- Модерационный дашборд — хватает ручных запросов к D1. [спек: design «Non-goals (v1)»; док: `LAUNCH.md` §10]
+- Гонка по числу коллекторов с tokscale; спонсорство и монетизация — «post-v0.3». [спек: v0.3-epic Out of scope]
+- Часы в submit-payload, изменения борда и перцентиля в pre-HN срезе. [спек: pre-hn §5]
+- Локальный рендер PNG (satori + resvg в CLI) — отклонён ради одной runtime-зависимости. [спек: pre-hn §1]
+- Строка лимитов Claude Code — потребовала бы сетевой вызов. [док: `METHODOLOGY.md` §7]
+
+### Анти-цели (viberuler никогда не делает)
+
+- Выгрузка сырых данных: «No raw-data upload, ever.» [спек: design «Non-goals (v1)»]
+- Сетевые вызовы при запуске по умолчанию: «The default run makes zero network calls.» [док: `README.md`, `PRIVACY.md`]
+- Телеметрия: «No telemetry, no analytics, no "anonymous usage statistics", no phone-home version check.»
+  [док: `PRIVACY.md`]
+- Расширение submit-payload: «Never widen the submit payload.» [док: `CONTRIBUTING.md`]
+- Обещание экономии: «No "you would save N%"», нет суммы пересекающихся классов, дельта окон — «observation, not
+  causation». [док: `README.md` «Context waste»; спек: waste-oracle]
+- Слежка за экраном и окнами: время — только из меток в транскриптах. [док: `README.md` «Your own hours»]
+- «Spyware» ради античита. [док: `METHODOLOGY.md` §6]
+- Ранг на несверенной карточке: `--share` помечена «SELF-REPORTED · UNVERIFIED», без ранга. [спек: pre-hn §1]
+
+## 4. Функциональные требования
+
+| # | Требование | Статус |
+|---|---|---|
+| F1 | `npx viberuler` — скан домашнего каталога (или `--scan-dir`, повторяемый), карточка в терминале, 100% локально | [код: `packages/cli/src/cli.ts`, `render.ts`] |
+| F2 | Коллекторы: Claude Code (дедуп `message.id + requestId`), Codex, Cursor (оценка снизу), Gemini CLI, Cline / Roo Code / KiloCode, git, GitHub (опц.), LiteLLM-гейтвей (опц.) | [код: `packages/cli/src/collectors/`; док: `CONTRIBUTING.md`] |
+| F3 | Реестр агентов «в конюшне» по маркерным каталогам | [код: `packages/cli/src/collectors/agents.ts`] |
+| F4 | Модель цены: снимок прайс-таблицы на релиз, тарифы записи кэша, цена по модели для Codex; cached ⊂ input у Codex | [код: `packages/cli/src/pricing.ts`; док: `METHODOLOGY.md` §2; спек: v0.3-epic S1] |
+| F5 | LoC = добавленные строки в своих коммитах без сгенерированного; «machine noise» показывается отдельно, не в счёте | [док: `METHODOLOGY.md` §3; код: `packages/cli/src/collectors/git.ts`] |
+| F6 | Ship outcomes: `feat:`-коммиты и смёрженные PR; стрик и каденс | [док: `PRIVACY.md`, `METHODOLOGY.md`; код: `packages/cli/src/streak.ts`] |
+| F7 | Формула VIBE (логарифмы), 7 рангов + `NPC`, 10 ачивок | [код: `packages/cli/src/score.ts`, `achievements.ts`; док: `METHODOLOGY.md` §3–5] |
+| F8 | `audit`: экономика кэша, усиление контекста (только main thread), сжатие сабагентами, холодный контекст, ghost tokens, топ инструментов, мёртвые MCP/плагины | [код: `packages/cli/src/audit.ts`, `render-audit.ts`] |
+| F9 | `audit`: классы потерь контекста (размер + рычаг), без процента экономии и без суммы; `--compare A..B` | [спек: waste-oracle; код: `packages/cli/src/audit.ts`] |
+| F10 | `audit --why`: атрибуция потерь по мотивам с фиксом на мотив (атрибуция, не причинность) | [спек: `docs/superpowers/specs/2026-07-17-viberuler-root-cause-attribution-design.md`; код: `packages/cli/src/root-cause.ts`] |
+| F11 | `audit --market`: пересчёт своего микса по ставкам каталога (один анонимный GET, кэш на сутки, офлайн-снимок), `$/pt` по индексу; `VIBERULER_LOCAL_RATE` для своих моделей | [код: `packages/cli/src/market.ts`; док: `README.md`] |
+| F12 | Время: wall-clock и attention time из меток транскриптов, `--idle-gap` | [спек: `docs/superpowers/specs/2026-07-26-time-metrics-design.md`; код: `packages/cli/src/time.ts`, `time-collect.ts`] |
+| F13 | Запас лимитов Codex (5h / неделя) из записей `rate_limits`; нет записи — нет строки, не «0%» | [док: `README.md`, `METHODOLOGY.md` §7] |
+| F14 | `wrapped --month YYYY-MM` — месячный отчёт, локально | [код: `packages/cli/src/wrapped.ts`; спек: план `docs/superpowers/plans/2026-07-08-viberuler-s7-vibe-wrapped.md`] |
+| F15 | `payload` — показать ровно то, что отправит `--submit`; `--json` | [код: `packages/cli/src/payload.ts`; док: `PRIVACY.md`] |
+| F16 | `--submit`: печать JSON, подтверждение y/N или `--yes`, GitHub device flow, 14 агрегатных полей | [код: `packages/cli/src/submit.ts`, `payload.ts`] |
+| F17 | `--share`: URL карточки `/card?d=…` из данных в ссылке, ничего не пишется в D1 | [спек: pre-hn F1; код: `packages/cli/src/share-card.ts`, `packages/worker/src/routes/card.ts`] |
+| F18 | `--github <handle>` — звёзды (до 500 репо) | [код: `packages/cli/src/collectors/github.ts`; док: `METHODOLOGY.md` §7] |
+| F19 | Worker: `/`, `/leaderboard`, `/api/leaderboard`, `/api/percentile`, `/api/stats-badge`, `/api/submit`, `/api/contact`, `/u/<login>`, `/card`, `/og/`, `/story/`, `/api/health` | [код: `packages/worker/src/index.ts`, `routes/`] |
+| F20 | Строгая валидация payload (лишний ключ → отказ), sanity caps и проверки правдоподобия → `sus` (скрыт с борда), 5 submit/час | [код: `packages/worker/src/validation.ts`; док: `METHODOLOGY.md` §6] |
+| F21 | Сертификат «Certificate of Vibe Measurement», OG-картинка, вертикальная story-карточка 9:16 и Share to Stories | [спек: bureau-revamp; код: `packages/worker/src/routes/share.ts`, `og.ts`, `story.ts`] |
+| F22 | Сниппеты statusline: Claude Code, Starship, oh-my-posh, tmux, shell; один кэш-файл | [код: `integrations/statusline/`] |
+| F23 | Коллекторы Windsurf и Aider | [док: `README.md` roadmap, issues #3/#4] — не построено |
+| F24 | Командные лидерборды | [док: `README.md` roadmap] — не построено; см. § 8 |
+| F25 | Самостоятельное удаление `DELETE /api/me` | [док: `PRIVACY.md` «Data deletion»] — не построено, сейчас удаление по issue |
+
+## 5. Нефункциональные требования
+
+### Приватность
+
+- Никогда не покидают машину: пути, имена каталогов и репо, промпты, код, commit-сообщения, email, языковой микс,
+  статистика по репо. [док: `PRIVACY.md`]
+- `audit` читает транскрипты Claude Code и MCP-конфиг, работает целиком локально, пути `--submit` не имеет.
+  [док: `PRIVACY.md`]
+- `--agent-home` расширяет то, что **читается**, никогда — то, что **отправляется**. [док: `PRIVACY.md`]
+- Сетевые пути CLI — только `--github`, `--submit`, `audit --market` (opt-in). [док: `PRIVACY.md`, `README.md`]
+- Проверяемость вместо доверия: `payload`, баннер «This is EVERYTHING that leaves your machine», открытый бэкенд.
+  [док: `PRIVACY.md`]
+- Идентичность: GitHub login, числовой id, аватар, дата создания аккаунта — то, что уже публично. [док: `PRIVACY.md`]
+
+### Данные
+
+- D1 хранит агрегаты submit и пользователей; схема — миграции `0001`–`0004` (init, tok/LoC и причина sus,
+  стрик и агенты, ship outcomes). [код: `packages/worker/migrations/`]
+- Старые клиенты не шлют новые поля — сервер пишет null. [док: `PRIVACY.md`]
+- Сгенерированное CI-гвардом `worker-configuration.d.ts` обязано совпадать с закоммиченным. [код:
+  `packages/worker/worker-configuration.d.ts`; `.github/`]
+
+### Платформа
+
+- CLI: TypeScript, Node ≥ 18.17, один бандл tsup, **одна runtime-зависимость** (`picocolors`), старт < 2 с.
+  [код: `packages/cli/package.json`; спек: design §2; док: `CONTRIBUTING.md`]
+- Бэкенд: Cloudflare Worker + D1, OG-картинки satori внутри воркера, шрифт JetBrains Mono (OFL), лицензия MIT.
+  [док: `README.md` «Stack»; код: `LICENSE`]
+- npm-workspaces `packages/cli` (`viberuler`) и `packages/worker` (`viberuler-api`); CI на ubuntu / macos / windows.
+  [док: `AGENTS.md`]
+- Интерфейс — терминал; цвет только в статусах. [док: `DESIGN.md`]
+
+### Честность цифр (инварианты продукта)
+
+- «A wrong number is worse than a missing one»: всякая новая статистика объяснена в `METHODOLOGY.md`.
+  [док: `CONTRIBUTING.md`]
+- Неизвестное — не ноль: модели без индекса идут в конец списка; окно без сессий — «not enough data».
+  [док: `README.md`]
+- Если цифра автора уменьшилась после исправления — публикуется меньшая (LoC −17%; Codex cached ⊂ input:
+  $19.5K → $14.6K). [док: `README.md`, `docs/launch/show-hn.md`]
+
+## 6. Метрики успеха
+
+Продуктовых метрик с целевыми значениями (установки, сабмиты, удержание) в источниках **нет** — вынесено в § 8.
+Что есть:
+
+- Цель «project of the day» в GitHub trending — качественная, без порога. [спек: design Goals 1]
+- Наблюдаемые сигналы из runbook: счётчик токенов на shields-бейдже, `COUNT(*)` из `scores`, очередь `sus`,
+  скорость звёзд в первые 24 ч. [док: `LAUNCH.md` §10]
+- Диагноз воронки на 2026-07-27: ~1019 загрузок npm, в D1 7 строк / 1 пользователь / 0 sus — разрыв между «запустил»
+  и «на борде». [спек: pre-hn, вступление]
+- Приёмка срезов — по разделам «Acceptance» в спеках и планах. [спек: v0.3-epic, планы `docs/superpowers/plans/`]
+- Инварианты честности закреплены тестами (`packages/cli/test/`, `packages/worker/test/`). [код]
+
+## 7. Ограничения
+
+- Самоотчётный бенчмарк: продуманную ложь из согласованных агрегатов поймать нельзя. [док: `METHODOLOGY.md` §6]
+- Прайс-таблица — снимок; смена цен провайдеров приходит со следующим релизом. Модели вне таблицы Codex идут по
+  `codex-default` с предупреждением. [док: `METHODOLOGY.md` §7]
+- Cursor — оценка снизу (только входные токены). Офлайн-перцентиль — аппроксимация кривой. [док: `METHODOLOGY.md` §7]
+- Лимиты Codex — последняя записанная запись, не текущий остаток. [док: `METHODOLOGY.md` §7]
+- LoC считает churn, не «выжившие строки»; удаление кода не видно (для этого ship outcomes). [док: `METHODOLOGY.md` §3]
+- Две учётки одной платформы сливаются в одну строку. [док: `README.md` «Multi-agent rigs»]
+- Публикация в npm с passkey-2FA требует настоящего TTY; запись demo-gif — не под root, в WSL/Linux.
+  [док: `LAUNCH.md`]
+- Dev-only уязвимости ×4 через пин `@cloudflare/vitest-pool-workers` → `wrangler`; в пакет CLI и Worker не попадают.
+  [док: `LAUNCH.md` «Долги»]
+- Бамп инструментальной зависимости, меняющий сгенерированный артефакт, ломает CI незаметно для тестов и tsc —
+  регенерировать и коммитить. [док: `LAUNCH.md` field notes; агент — сводка истории CI]
+- Расхождения в документах (найдены при сборке PRD) [агент]:
+  - `METHODOLOGY.md` §7 ещё пишет «LoC counts tracked text files by extension», а §3 — что LoC = добавленные строки;
+  - таблица сетевых путей в `PRIVACY.md` называет payload «ten-field», а текст выше и `CONTRIBUTING.md` — fourteen;
+    `audit --market` в этой таблице не указан;
+  - `CONTRIBUTING.md` говорит «188 tests», реальное число выше.
+
+## 8. Открытые вопросы
+
+1. **Целевая аудитория и её размер:** кого считать основным пользователем — индивидуальный разработчик, OSS-
+   контрибьютор, «геймер» лидерборда? В источниках нет. [агент]
+2. **Метрики успеха с порогами:** что считать успехом после запуска — число сабмитов, пользователей на борде,
+   загрузок, звёзд? Телеметрии нет по анти-цели — метрики только из D1, npm и GitHub. [агент]
+3. **Show HN:** шаг 9 в `LAUNCH.md` помечен ⚪, но есть `docs/launch/first-comment-2026-10-08.txt` — пост вышел или
+   отложен? Статус launch-runbook устарел? [агент]
+4. **Командные лидерборды (roadmap):** противоречат позиции «mirror, not a performance review» — оставить в
+   roadmap, убрать или переопределить (например, только opt-in группы друзей)? [агент]
+5. **Монетизация:** «post-v0.3» и «no paid tiers» — это окончательная анти-цель или отложенный вопрос?
+   [спек: design, v0.3-epic]
+6. **`DELETE /api/me`:** строить самостоятельное удаление или оставить удаление через issue? [док: `PRIVACY.md`]
+7. **Адрес получателя `/api/contact`:** в публичном коде воркера зашит личный адрес по умолчанию — вынести в
+   переменную окружения? [агент; код: `packages/worker/src/routes/contact.ts`]
+8. **Расхождения в документах (§ 7):** исправить в `METHODOLOGY.md`, `PRIVACY.md`, `CONTRIBUTING.md` отдельным
+   коммитом? [агент]
+9. **Статус проекта:** в лабораторном метафайле — `active`, 0.8.0; планируется ли следующий срез или режим
+   поддержки (коллекторы от контрибьюторов, обновление прайсов)? [агент]
+
+## 9. Ссылки
+
+**Спеки** (`docs/superpowers/specs/`):
+
+| Срез | Спек | План |
+|---|---|---|
+| Ядро: CLI, worker, релиз | `2026-07-07-viberuler-design.md` | `plans/2026-07-07-viberuler-cli.md`, `-worker.md`, `-release.md` |
+| v0.3 «Sharpshooter» (S1–S7) | `2026-07-08-viberuler-v0.3-epic.md` | `plans/2026-07-08-viberuler-s1…s7-*.md` |
+| Bureau of Vibe Measurement | `2026-07-09-viberuler-bureau-revamp-design.md` | `plans/2026-07-09-viberuler-bureau-revamp.md` |
+| Root-cause attribution | `2026-07-17-viberuler-root-cause-attribution-design.md` | `plans/2026-07-17-viberuler-root-cause-attribution.md` |
+| Time metrics (#21) | `2026-07-26-time-metrics-design.md` | — |
+| Pre-HN: `--share`, часы, submit | `2026-07-27-pre-hn-design.md` | — |
+| Waste oracle, `--compare` | `2026-07-27-waste-oracle-design.md` | — |
+
+**Репо:** `README.md`, `METHODOLOGY.md`, `PRIVACY.md`, `CONTRIBUTING.md`, `LAUNCH.md`, `DESIGN.md`, `AGENTS.md`,
+`packages/cli/README.md`, `packages/worker/DEPLOY.md`, `integrations/statusline/README.md`, `docs/launch/`.
+
+**Беклог:** [`../BACKLOG.md`](../BACKLOG.md).
