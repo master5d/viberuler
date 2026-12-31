@@ -51,6 +51,10 @@ describe('githubDeviceFlow', () => {
 });
 
 describe('fetchPercentile', () => {
+  it('returns null when the board is too small to rank against', async () => {
+    const fetchImpl = (async () => new Response(JSON.stringify({ percentile: null, sample: 1 }))) as typeof fetch;
+    expect(await fetchPercentile('https://api.test', 100, fetchImpl)).toBeNull();
+  });
   it('returns percentile from the API', async () => {
     const fetchImpl = (async () => new Response(JSON.stringify({ percentile: 0.87, sample: 10 }))) as typeof fetch;
     expect(await fetchPercentile('https://api.test', 100, fetchImpl)).toBe(0.87);

@@ -29,11 +29,11 @@ describe('GET /api/leaderboard', () => {
 });
 
 describe('GET /api/percentile', () => {
-  it('computes percentile for a given tok_per_usd', async () => {
+  it('answers null, not 0 or 1, while the board is too small', async () => {
     const res = await exports.default.fetch('https://viberuler.dev/api/percentile?tok_per_usd=300');
     const body = (await res.json()) as any;
     expect(body.sample).toBe(2);
-    expect(body.percentile).toBeCloseTo(0.5);
+    expect(body.percentile).toBeNull();
   });
   it('400 on missing param', async () => {
     expect((await exports.default.fetch('https://viberuler.dev/api/percentile')).status).toBe(400);

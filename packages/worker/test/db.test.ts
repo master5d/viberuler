@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { env } from 'cloudflare:workers';
 import {
   upsertUser, insertScore, submitsInLastHour, leaderboard,
-  latestForLogin, rankFor, percentileFor, totals, previousScore,
+  latestForLogin, rankFor, percentileFor, totals, previousScore, MIN_PERCENTILE_SAMPLE,
 } from '../src/db.js';
 
 const U = (n: number) => ({ gh_id: n, gh_login: `user${n}`, avatar_url: null, gh_created_at: null });
@@ -72,14 +72,24 @@ describe('scores', () => {
     expect(await latestForLogin(env.DB, 'ghost')).toBeNull();
   });
 
-  it('percentileFor computes fraction below; 0.5 on empty board', async () => {
-    expect(await percentileFor(env.DB, 5)).toEqual({ percentile: 0.5, sample: 0 });
+  it('percentileFor gives no percentile on an empty or a small board', async () => {
+    expect(await percentileFor(env.DB, 5)).toEqual({ percentile: null, sample: 0 });
+    // One coder on the board: a re-publish would be ranked against their own old entry, 0% or 100%.
     const a = await upsertUser(env.DB, U(1));
-    const b = await upsertUser(env.DB, U(2));
-    await insertScore(env.DB, a, S(1000, 100), false);
-    await insertScore(env.DB, b, S(1000, 300), false);
-    const r = await percentileFor(env.DB, 200);
-    expect(r.sample).toBe(2);
+    await insertScore(env.DB, a, S(1000, 300), false);
+    expect(await percentileFor(env.DB, 299)).toEqual({ percentile: null, sample: 1 });
+    expect(await percentileFor(env.DB, 301)).toEqual({ percentile: null, sample: 1 });
+  });
+
+  it('percentileFor computes the fraction below once the board is large enough', async () => {
+    for (let i = 1; i <= MIN_PERCENTILE_SAMPLE; i++) {
+      if (i === MIN_PERCENTILE_SAMPLE) {
+        expect((await percentileFor(env.DB, 1)).percentile).toBeNull();
+      }
+      await insertScore(env.DB, await upsertUser(env.DB, U(i)), S(1000, i * 100), false);
+    }
+    const r = await percentileFor(env.DB, (MIN_PERCENTILE_SAMPLE / 2) * 100 + 1);
+    expect(r.sample).toBe(MIN_PERCENTILE_SAMPLE);
     expect(r.percentile).toBeCloseTo(0.5);
   });
 

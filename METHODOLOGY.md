@@ -155,7 +155,7 @@ VIBE = round(volume + leverage + efficiency + breadth + streak + achievements)
 
 Why logarithms: a 10M-LoC whale should not be untouchable, and a newcomer's first 10K lines should feel like progress. Log compression keeps the ladder climbable at both ends.
 
-**Efficiency percentile.** `tokens_per_dollar = total_tokens / total_cost`. When you publish, the percentile is computed **live** against the actual leaderboard. Offline, we use a fixed reference curve, linearly interpolated over log₁₀(tok/$):
+**Efficiency percentile.** `tokens_per_dollar = total_tokens / total_cost`. When you publish, the percentile is computed **live** against the actual leaderboard, once it holds at least **20 coders**. On a smaller board a live rank is noise (with one entry it is 0% or 100%, often against your own previous submit), so your score keeps the reference curve. Offline we always use that fixed curve, linearly interpolated over log₁₀(tok/$):
 
 | log₁₀(tok/$) | 4 | 5 | 6 | 6.7 | 7.3 | 8 |
 |---|---|---|---|---|---|---|
@@ -280,7 +280,7 @@ We catch the blatant — client-side and now server-side, cross-checked against 
 - **Codex plan limits** (the `⏳` line) are the last `rate_limits` record Codex logged per home — what was used when it was written, not what is left now. A window whose reset time has passed prints "reset since last seen" instead of a stale percentage; no record means no line, never "0%". Claude Code logs carry no limit records, so there is no Claude line — getting one would need a network call, and the default run makes none.
 - LoC counts lines you added, by file extension. Generated files are recognised by path and name only, so generated code under an ordinary name still counts.
 - **Commits under an old email are missing until you name it** with `--author-email`. The scan warns only when it finds none of your commits at all.
-- Offline percentile is a curve fit, not the real distribution — submit to get the real one.
+- Offline percentile is a curve fit, not the real distribution. The live one replaces it when you publish, and only while the board has at least 20 coders.
 - Repos nested *inside* another git repo **are** scanned (fixed 2026-07-12, [#6](https://github.com/master5d/viberuler/issues/6)): a `.git` does not end the walk, and each nested repo is counted from its own `git log`, so nothing is counted twice. Point `--scan-dir` at the umbrella root — pointing below it drops the umbrella repo's own commits.
 - Cursor figures are an **estimated lower bound** — only per-conversation input tokens are stored locally (`state.vscdb`); output and server-side cache tokens are not, so a Cursor-heavy user is undercounted. The collector invents nothing (it counts only real input tokens, priced at a conservative sonnet-tier rate ≈ 333K tok/$); it can't fabricate cheap tokens. One honest nuance: since Cursor's counted ratio is ~333K tok/$, mixing it into your aggregate nudges tok/$ *toward* that value — so if your other tools already run leaner than ~333K tok/$, adding Cursor slightly lowers your displayed efficiency, and if they run richer, it slightly raises it. Either way it's a conservative real number, never a fabricated one.
 

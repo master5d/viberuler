@@ -139,15 +139,23 @@ export async function latestForLogin(
   return { ...row, rank };
 }
 
+/**
+ * Below this many coders the board cannot rank anyone's efficiency. With one entry the answer is
+ * 0% or 100%, and the entry is usually the caller's own previous one. `null` makes every CLI
+ * version keep its offline reference curve. At 20, a caller's own old entry moves the result by
+ * at most 5 points.
+ */
+export const MIN_PERCENTILE_SAMPLE = 20;
+
 export async function percentileFor(
   db: D1Database,
   tokPerUsd: number,
-): Promise<{ percentile: number; sample: number }> {
+): Promise<{ percentile: number | null; sample: number }> {
   const sampleRow = await db
     .prepare(`SELECT COUNT(*) AS n FROM (${LATEST}) WHERE tok_per_usd IS NOT NULL`)
     .first<{ n: number }>();
   const sample = sampleRow?.n ?? 0;
-  if (sample === 0) return { percentile: 0.5, sample: 0 };
+  if (sample < MIN_PERCENTILE_SAMPLE) return { percentile: null, sample };
   const belowRow = await db
     .prepare(`SELECT COUNT(*) AS n FROM (${LATEST}) WHERE tok_per_usd IS NOT NULL AND tok_per_usd < ?`)
     .bind(tokPerUsd)
