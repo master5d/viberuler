@@ -90,5 +90,6 @@ Baseline: 405 tests green, types clean, Lighthouse mobile accessibility 93, best
 | 8 | Low | `PRIVACY.md` says ten fields, the payload has fourteen; `CONTRIBUTING.md` says 188 tests; `DESIGN.md` says there is no web interface; `BACKLOG.md` lists Show HN as not posted, it was on 2026-10-08 | Fixed |
 | 9 | Low | Dependabot PR #32 open since 2026-11-09 | Fixed: the PR had conflicts, the same bump went in by hand |
 | 10 | Medium | Errors in most route handlers skipped the JSON 500 answer: the promise was returned without `await` | Found while building, fixed |
+| 11 | Low | `HEAD` requests got 404 on every page | Found on the live check, fixed |
 
 Do not run `--submit` before 2 and 3 are done: today's score on the lab rig was 2,961, the certified one is 7,274.

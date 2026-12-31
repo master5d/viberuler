@@ -65,11 +65,13 @@ async function route(request: Request, env: Env): Promise<Response> {
 
 export default {
   async fetch(request, env): Promise<Response> {
-    const res = await route(request, env);
+    // Link checkers and preview bots ask with HEAD: same answer as GET, no body.
+    const head = request.method === 'HEAD';
+    const res = await route(head ? new Request(request, { method: 'GET' }) : request, env);
     // Rebuilt, not mutated: headers of a cached or fetched response are read-only.
     const headers = new Headers(res.headers);
     headers.set('x-content-type-options', 'nosniff');
     if (!headers.has('referrer-policy')) headers.set('referrer-policy', 'strict-origin-when-cross-origin');
-    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+    return new Response(head ? null : res.body, { status: res.status, statusText: res.statusText, headers });
   },
 } satisfies ExportedHandler<Env>;

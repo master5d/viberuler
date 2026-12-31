@@ -134,6 +134,13 @@ describe('every response', () => {
     expect(res.headers.get('referrer-policy')).toBeTruthy();
   });
 
+  it('answers HEAD like GET, without a body', async () => {
+    const res = await exports.default.fetch('https://viberuler.dev/', { method: 'HEAD' });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/html');
+    expect(await res.text()).toBe('');
+  });
+
   it('turns a failing handler into a JSON 500', async () => {
     const broken = { ...env, DB: { prepare() { throw new Error('no database'); } } } as unknown as Env;
     for (const path of ['/', '/u/someone', '/api/leaderboard']) {
