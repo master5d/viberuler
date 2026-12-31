@@ -46,17 +46,17 @@ export function handleYear(): Response {
   const tokens = Math.floor((23.8e9 + YEAR.tokens.from_2026_11_26) / 1e10) * 10;
 
   const facts = [
-    fact(fmtInt(YEAR.commits), `commits in ${YEAR.repositories} repositories`, `${fmtInt(december)} of them in December, the busiest month.`),
+    fact(fmtInt(YEAR.commits), `commits in ${YEAR.repositories} repositories`, `${fmtInt(december)} of them in December, the busiest month. Merge commits are not counted.`),
     fact(String(YEAR.active_days), 'days with at least one commit', `The longest run was ${YEAR.longest_streak.days} days in a row. It ended on ${longDate(YEAR.longest_streak.ended)}.`),
     fact(String(YEAR.busiest_day.commits), `commits on ${busiestDay}`, 'The longest tick on the ruler.'),
-    fact(`${(YEAR.lines_added / 1e6).toFixed(2)}M`, 'lines of code added', 'Generated files are left out. Reverts and rewrites are left in.'),
+    fact(`${(YEAR.lines_added / 1e6).toFixed(2)}M`, 'lines of code added', 'Generated files are left out. Reverts, rewrites and release copies are left in.'),
     fact(fmtInt(YEAR.by_type.docs), 'commits labelled docs', `More than the ${fmtInt(YEAR.by_type.feat)} labelled as features.`),
     fact(`${tokens}B+`, 'tokens on record', `${YEAR.tokens.certified_to_2026_09_28} certified by September 28 and ${(YEAR.tokens.from_2026_11_26 / 1e9).toFixed(1)}B since November 26. The weeks between were not measured.`),
   ];
 
   const body = `<main class="wrap year"><a class="back" href="/">Roll the ruler back in</a>
 <h1>You reached the end of ${YEAR.year}</h1>
-<p class="lede">Most people let go of the tape before this. Here is what the year measured, counted on ${longDate(YEAR.measured_at)}. Agents typed most of it; one person signed all of it.</p>
+<p class="lede">Most people let go of the tape before this. Here is what the year measured, counted on ${longDate(YEAR.measured_at)}. Written with agents, signed by one person.</p>
 ${rulerHtml({ pins: false })}
 <ul class="facts" role="list">${facts.join('')}</ul>
 <div class="night"><div style="flex:1 1 300px"><h2>${fmtInt(late)} commits between midnight and 5 am</h2>

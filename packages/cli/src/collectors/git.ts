@@ -105,7 +105,7 @@ async function authorEmails(ctx: ScanContext): Promise<string[]> {
       base = (await exec('git', ['config', '--get', 'user.email'])).stdout;
     } catch { /* not configured */ }
   }
-  const all = [...base.split(','), ...(ctx.authorEmails ?? [])].map((e) => e.trim()).filter(Boolean);
+  const all = [base, ...(ctx.authorEmails ?? [])].flatMap((s) => s.split(',')).map((e) => e.trim()).filter(Boolean);
   return [...new Map(all.map((e) => [e.toLowerCase(), e])).values()];
 }
 
@@ -215,6 +215,7 @@ export const gitCollector: Collector = {
     const repos: string[] = [];
     for (const root of ctx.scanDirs) await findRepos(root, 0, repos);
 
+    let readable = 0;
     let projects = 0, commits = 0, lateNightCommits = 0, historyRewrites = 0;
     let featsShipped = 0, prsMerged = 0;
     let locTotal = 0, maxRepoLoc = 0, locGenerated = 0;
@@ -237,6 +238,7 @@ export const gitCollector: Collector = {
         if (ctx.until) logArgs.push(`--until=${ctx.until.toISOString()}`);
         const { stdout } = await exec('git', logArgs, { maxBuffer: 64 * 1024 * 1024 });
         const { dates, lateNight, feats, prs } = parseGitLog(stdout);
+        readable++;
         if (dates.length === 0) continue; // not our repo
 
         projects++;
@@ -264,14 +266,17 @@ export const gitCollector: Collector = {
         // The basename alone is useless: several repos share one, and it hides
         // WHY. Say which path and what git actually said — this is local stderr,
         // it is never part of the submit payload.
-        const why = err instanceof Error ? err.message.split('\n')[0] : String(err);
+        // Use git's own words, not err.message: that one repeats the whole command
+        // line, author emails included, and warnings are printed by --json.
+        const stderr = String((err as { stderr?: unknown }).stderr ?? '').trim();
+        const why = stderr.split('\n')[0] || String((err as { code?: unknown }).code ?? 'git failed');
         warnings.push(`git: failed to scan ${repo} — ${why}`);
       }
     }
 
-    if (repos.length > 0 && projects === 0 && warnings.length === 0 && !ctx.since) {
+    if (readable > 0 && projects === 0 && !ctx.since) {
       warnings.push(
-        `git: found ${repos.length} repositories, but none has commits by ${emails.join(', ')} — name your other addresses with --author-email`,
+        `git: read ${readable} ${readable === 1 ? 'repository' : 'repositories'}, but none has commits by the ${emails.length === 1 ? 'one email' : `${emails.length} emails`} I looked for — name your other addresses with --author-email`,
       );
     }
 

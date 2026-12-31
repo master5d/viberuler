@@ -93,7 +93,7 @@ describe('GET /', () => {
   it('keeps the contact form, folded, with its honeypot and the direct address', async () => {
     const html = await page();
     expect(html).toContain('<details class="contact" id="contact">');
-    expect(html).toContain('id="contact-form"');
+    expect(html).toContain('id="contact-form" method="post"'); // without site.js a GET would put the message in the URL
     expect(html).toContain('name="fax"');
     expect(html).toContain('mailto:hello@viberuler.dev');
   });

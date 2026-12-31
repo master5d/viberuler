@@ -252,7 +252,7 @@ describe('gitCollector (integration, sacrificial temp repo)', () => {
     }
     const base = { home: root, scanDirs: [root] };
     const extra = await gitCollector.collect({
-      ...base, authorEmail: '1+vibe@users.noreply.github.com', authorEmails: ['old@test.local', 'OLD@test.local'],
+      ...base, authorEmail: '1+vibe@users.noreply.github.com', authorEmails: ['x@test.local,old@test.local', 'OLD@test.local'],
     });
     expect(extra.commits).toBe(2);
     expect(extra.locTotal).toBe(2);
@@ -263,7 +263,23 @@ describe('gitCollector (integration, sacrificial temp repo)', () => {
   it('says so when it found repositories but none of the commits are yours', async () => {
     const r = await gitCollector.collect({ home: scanRoot, scanDirs: [scanRoot], authorEmail: 'nobody@test.local' });
     expect(r.commits).toBe(0);
-    expect(r.warnings?.join('\n')).toMatch(/none .* by nobody@test\.local.*--author-email/);
+    const said = r.warnings?.join('\n') ?? '';
+    expect(said).toMatch(/none has commits by the one email.*--author-email/);
+    expect(said).not.toContain('nobody@test.local'); // warnings are part of --json
+  });
+
+  it('still says so next to an unreadable repository, and prints no address there either', async () => {
+    const root = await makeTmpDir('vibe-mixed-');
+    for (const name of ['empty', 'real']) {
+      await mkdir(join(root, name), { recursive: true });
+      execFileSync('git', ['-C', join(root, name), 'init']);
+    }
+    execFileSync('git', ['-C', join(root, 'real'), '-c', 'user.name=S', '-c', 'user.email=someone@test.local', 'commit', '--allow-empty', '-m', 'x']);
+    const r = await gitCollector.collect({ home: root, scanDirs: [root], authorEmail: 'nobody@test.local' });
+    const said = r.warnings?.join('\n') ?? '';
+    expect(said).toContain('failed to scan');
+    expect(said).toContain('--author-email');
+    expect(said).not.toContain('nobody@test.local');
   });
 
   it('skips repositories that are test fixtures of another repository', async () => {

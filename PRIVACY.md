@@ -7,7 +7,7 @@ Short version: **the scanner reads your machine so that nothing else has to.**
 - File paths, directory names, repo names
 - Your prompts, your conversations, your code — any content of any file
 - Your language mix, per-repo stats, commit messages, email address
-- Anything at all, on a default run: `npx viberuler` makes **zero network calls**. You can verify with any traffic monitor, or by reading the code — every network call in the CLI lives behind the `--github`, `--submit` and `audit --market` flags.
+- Anything at all, on a default run: `npx viberuler` makes **zero network calls**. You can verify with any traffic monitor, or by reading the code — every network call in the CLI lives behind the `--github`, `--submit` and `audit --market` flags, or the `LITELLM_BASE_URL` variable if you set it.
 
 ## `viberuler audit` reads your transcripts — and keeps them
 
@@ -78,6 +78,7 @@ Identity comes from GitHub device-flow OAuth: we store your GitHub login, numeri
 | Flag | Endpoint(s) | Purpose |
 |---|---|---|
 | `--github <handle>` | `api.github.com/users/<handle>/repos` | Public star counts (opt-in) |
+| `LITELLM_BASE_URL` (environment variable) | `<your gateway>/spend/logs` | Reads the spend log of your own gateway (opt-in) |
 | `audit --market` | `openrouter.ai/api/v1/models` | Current list prices: one anonymous GET, cached for a day |
 | `--submit` | `viberuler.dev/api/percentile` · `github.com/login/device/code` + `github.com/login/oauth/access_token` · `viberuler.dev/api/submit` | Live percentile · device-flow login · the fourteen-field payload |
 

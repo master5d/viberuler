@@ -336,12 +336,12 @@ export function parseAuditJsonl(content: string, acc: Acc, since?: Date, until?:
         }
         const model = msg.model ?? '';
         const cacheWrite1h = usage.cache_creation?.ephemeral_1h_input_tokens ?? 0;
-        acc.costUsd += costForUsage(model, u, { cacheWrite1h });
+        acc.costUsd += costForUsage(model, u, { cacheWrite1h, singleRequest: true });
         // Same price table, but every cached token re-priced as fresh input.
         acc.costNoCacheUsd += costForUsage(
           model,
           { input: u.input + u.cacheWrite + u.cacheRead, output: u.output, cacheWrite: 0, cacheRead: 0 },
-          {},
+          { singleRequest: true },
         );
       }
     }

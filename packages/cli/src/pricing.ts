@@ -24,6 +24,8 @@ export interface CostOptions {
   /** Portion of u.cacheWrite written with a 1-hour TTL (Claude Code:
    *  usage.cache_creation.ephemeral_1h_input_tokens). Billed at 2x input. */
   cacheWrite1h?: number;
+  /** `u` is one request, not a sum, so its size may select the long-prompt rate. */
+  singleRequest?: boolean;
 }
 
 export const PRICES: Record<string, ModelPrice> = {
@@ -147,7 +149,7 @@ export function priceFor(model: string): ModelPrice {
 
 export function costForUsage(model: string, u: TokenUsage, opts: CostOptions = {}): number {
   const row = priceFor(model);
-  const p = row.long && u.input + u.cacheWrite + u.cacheRead > row.long.above ? row.long : row;
+  const p = opts.singleRequest && row.long && u.input + u.cacheWrite + u.cacheRead > row.long.above ? row.long : row;
   const oneHour = Math.min(Math.max(opts.cacheWrite1h ?? 0, 0), u.cacheWrite);
   const fiveMin = u.cacheWrite - oneHour;
   return (

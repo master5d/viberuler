@@ -49,7 +49,7 @@ export function parseClaudeJsonl(
     if (isUnlistedClaude(model)) {
       unlisted.set(model, (unlisted.get(model) ?? 0) + u.input + u.output + u.cacheWrite + u.cacheRead);
     }
-    costUsd += costForUsage(model, u, { cacheWrite1h });
+    costUsd += costForUsage(model, u, { cacheWrite1h, singleRequest: true });
   }
   return { tokens, costUsd, skipped };
 }

@@ -10,7 +10,7 @@
         setTimeout(function () { b.textContent = cmd; }, 1600);
       }
       var p = navigator.clipboard ? navigator.clipboard.writeText(cmd) : Promise.reject();
-      p.then(function () { say('Copied', 'Copied: ' + cmd); }, function () { copied.textContent = 'Your browser blocked the copy. Type: ' + cmd; });
+      p.then(function () { say('Copied', 'Copied: ' + cmd); }, function () { say('Copy blocked, type it', 'Your browser blocked the copy. Type: ' + cmd); });
     });
   });
 

@@ -123,7 +123,7 @@ function boardHtml(rows: BoardRow[]): string {
 }
 
 const CONTACT = `<details class="contact" id="contact"><summary>Write to us</summary>
-<form id="contact-form" novalidate>
+<form id="contact-form" method="post" action="/api/contact" novalidate>
 <label>Name, if you like<input name="name" type="text" maxlength="100" autocomplete="name"></label>
 <label>Your email<input name="email" type="email" maxlength="200" autocomplete="email" required></label>
 <label>Message<textarea name="message" maxlength="5000" required></textarea></label>

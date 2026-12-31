@@ -106,8 +106,10 @@ describe('Claude models of the 2026-12-31 snapshot', () => {
   it('bills Haiku 5.5 at the long-prompt rate above 100,000 input tokens', () => {
     const short = { input: 50_000, output: 1000, cacheWrite: 0, cacheRead: 50_000 };
     const long = { ...short, cacheRead: 50_001 };
-    expect(costForUsage('claude-haiku-5-5', short)).toBeCloseTo((50_000 * 0.1 + 1000 * 0.5 + 50_000 * 0.01) / 1e6, 12);
-    expect(costForUsage('claude-haiku-5-5', long)).toBeCloseTo((50_000 * 0.5 + 1000 * 2.5 + 50_001 * 0.05) / 1e6, 12);
+    expect(costForUsage('claude-haiku-5-5', short, { singleRequest: true })).toBeCloseTo((50_000 * 0.1 + 1000 * 0.5 + 50_000 * 0.01) / 1e6, 12);
+    expect(costForUsage('claude-haiku-5-5', long, { singleRequest: true })).toBeCloseTo((50_000 * 0.5 + 1000 * 2.5 + 50_001 * 0.05) / 1e6, 12);
+    // a sum of many requests says nothing about the size of any one of them
+    expect(costForUsage('claude-haiku-5-5', { input: 1_000_000, output: 0, cacheWrite: 0, cacheRead: 0 })).toBeCloseTo(0.1, 12);
   });
 
   it('knows which Claude models are priced by guess', () => {

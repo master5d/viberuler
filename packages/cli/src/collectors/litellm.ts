@@ -12,6 +12,8 @@ interface ModelRow {
   prompt: number;
   completion: number;
   spend: number;
+  /** One request (the HTTP log), not a per-model sum (the SQL path). */
+  single?: boolean;
 }
 
 function env(ctx: ScanContext): Record<string, string | undefined> {
@@ -56,7 +58,7 @@ export function aggregateRows(
     } else if (r.spend > 0) {
       costUsd += r.spend;
     } else if (hasExplicitPrice(r.model)) {
-      costUsd += costForUsage(r.model, { input: r.prompt, output: r.completion, cacheWrite: 0, cacheRead: 0 });
+      costUsd += costForUsage(r.model, { input: r.prompt, output: r.completion, cacheWrite: 0, cacheRead: 0 }, { singleRequest: r.single });
     } else {
       unpricedTokens += r.prompt + r.completion;
     }
@@ -140,6 +142,7 @@ async function readSpendApi(base: string, key?: string): Promise<{ rows: ModelRo
     prompt: Number(r?.prompt_tokens ?? r?.total_tokens ?? 0) || 0,
     completion: Number(r?.completion_tokens ?? 0) || 0,
     spend: Number(r?.spend ?? 0) || 0,
+    single: true,
   }));
   return { rows };
 }
