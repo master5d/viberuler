@@ -27,8 +27,12 @@ const LANG_BY_EXT: Record<string, string> = {
   '.html': 'HTML', '.css': 'CSS', '.scss': 'CSS', '.sql': 'SQL', '.vue': 'Vue', '.svelte': 'Svelte',
 };
 
+// `git log --author` takes a POSIX *basic* regex, where a bare `+ ? | ( ) { }` is
+// already literal and the backslash is what turns it INTO an operator. Escaping
+// them the JavaScript way made `12345+login@users.noreply.github.com`, GitHub's
+// own private address, match nothing: every such user scored zero commits.
 function escapeGitAuthorPattern(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return value.replace(/[.*^$[\]\\]/g, '\\$&');
 }
 
 export function classifyExt(filePath: string): string | null {

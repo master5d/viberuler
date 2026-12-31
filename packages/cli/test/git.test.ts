@@ -302,6 +302,22 @@ describe('gitCollector (integration, sacrificial temp repo)', () => {
     expect(r.commits).toBe(2);
   });
 
+  it('matches a GitHub noreply address, whose + must stay literal', async () => {
+    const root = await makeTmpDir('viberuler-noreply-');
+    const repo = join(root, 'repo');
+    await mkdir(repo, { recursive: true });
+    const email = '161672526+someone@users.noreply.github.com';
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: repo });
+    git('init', '-q');
+    await writeFile(join(repo, 'a.ts'), 'const a = 1;\nconst b = 2;\n');
+    git('add', 'a.ts');
+    git('-c', `user.email=${email}`, '-c', 'user.name=someone', 'commit', '-q', '-m', 'feat: a');
+
+    const res = await gitCollector.collect({ home: root, scanDirs: [root], authorEmail: email });
+    expect(res.commits).toBe(1);
+    expect(res.locTotal).toBe(2);
+  });
+
   it('reports zero projects when author has no commits anywhere', async () => {
     const r = await gitCollector.collect({
       home: scanRoot,
