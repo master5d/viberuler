@@ -60,6 +60,7 @@ export async function githubDeviceFlow(clientId: string, deps: SubmitDeps): Prom
     method: 'POST',
     headers: { accept: 'application/json', 'content-type': 'application/json' },
     body: JSON.stringify({ client_id: clientId, scope: '' }),
+    signal: AbortSignal.timeout(10_000),
   });
   if (!codeRes.ok) throw new Error(`device code request failed: ${codeRes.status}`);
   const code = (await codeRes.json()) as {
@@ -81,6 +82,7 @@ export async function githubDeviceFlow(clientId: string, deps: SubmitDeps): Prom
         device_code: code.device_code,
         grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
       }),
+      signal: AbortSignal.timeout(10_000),
     });
     const body = (await tokenRes.json()) as { access_token?: string; error?: string };
     if (body.access_token) return body.access_token;

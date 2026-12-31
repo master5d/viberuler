@@ -123,9 +123,9 @@ front page. Avoid Fri–Sun (thin traffic, ages out before Monday) and Mon (week
 > anything; that card is branded SELF-REPORTED · UNVERIFIED and carries no rank — the
 > leaderboard stays GitHub-verified.
 >
-> Privacy, since it's the first thing I'd ask: default run makes **zero network calls**.
-> `--submit` is opt-in, sends fourteen aggregate fields, and prints the exact JSON before
-> anything leaves the machine (`viberuler payload` shows the same without sending). Tool
+> Privacy, since it's the first thing I'd ask: the scan is local and makes **no
+> request until you say yes** to the publish question. A yes sends fourteen aggregate fields,
+> and the CLI prints the JSON before anything leaves the machine (`viberuler payload` shows the same without sending). Tool
 > names and MCP config are a fingerprint of how you work — not in the payload, ever.
 > Backend (CF Worker + D1) is in the same repo.
 >
@@ -180,10 +180,10 @@ HN renders no markdown: `**bold**` and backticks stay literal, paragraphs need a
    is a live **monitor** — menu bar, remaining 5h/weekly limits and reset times across
    ~87 providers, some of them reached through optional browser-cookie / Keychain access.
    Viberuler is a **mirror and an audit** — history, tokens per dollar, git-side output,
-   waste classes — with zero network calls by default and no credentials read. Use both;
+   waste classes — with no request before you say yes and no credentials read. Use both;
    credit it by name, never knock it.
 6. **"Isn't the time tracking creepy?"** — derived from timestamps already in your
-   transcripts; nothing watches your screen, nothing leaves the machine.
+   transcripts; nothing watches your screen, and the hours are not in the payload.
 7. **"1634× amplification, really?"** — explain the definition before defending the
    number: tokens re-fed ÷ tokens admitted, main thread only, and the code is right there.
 8. If it lands with **zero comments**, HN permits **one** repost days later with a

@@ -47,7 +47,7 @@ export const PROJECTS: Project[] = [
   {
     group: 'tool', id: 'viberuler', name: 'viberuler', url: gh('viberuler'), licence: 'MIT', opened: '2026-07-07', row: 6,
     question: 'How many tokens does a dollar buy you, and did anything ship?',
-    answer: 'Reads your agent logs and your git history on your own machine. Prints a scorecard. Nothing is sent unless you submit it.',
+    answer: 'Reads your agent logs and your git history on your own machine. Prints a scorecard. Nothing is sent until you say yes.',
     command: 'npx viberuler', registry: 'npm',
   },
   {

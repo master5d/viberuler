@@ -13,7 +13,7 @@ npx viberuler
   <a href="https://www.npmjs.com/package/viberuler"><img src="https://img.shields.io/npm/v/viberuler?color=blueviolet" alt="npm"></a>
   <a href="https://github.com/master5d/viberuler/actions"><img src="https://img.shields.io/github/actions/workflow/status/master5d/viberuler/ci.yml" alt="ci"></a>
   <img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fviberuler.dev%2Fapi%2Fstats-badge" alt="tokens benchmarked">
-  <img src="https://img.shields.io/badge/network%20calls-zero%20by%20default-69f0ae" alt="zero network">
+  <img src="https://img.shields.io/badge/network-only%20after%20you%20say%20yes-69f0ae" alt="network only after you say yes">
 </p>
 
 ---
@@ -72,18 +72,20 @@ per platform — *before* you sit back down at the table.
 ## The leaderboard
 
 ```bash
-npx viberuler --submit
+npx viberuler
 ```
 
-GitHub device-flow login → your score goes live at `viberuler.dev/u/<you>` as a **Certificate of Vibe Measurement** (LoC · tok/$ · streak · agents · rank · title), built for flexing. Global rank. Efficiency percentile. Prefilled share links — X · LinkedIn · Facebook · Bluesky.
+After the scorecard the CLI shows the exact JSON and asks whether to publish it. Enter means yes, `n` means no. Use `--no-submit` to skip the question, or `--submit` to publish from a script (add `--yes`).
+
+Say yes: GitHub device-flow login → your score goes live at `viberuler.dev/u/<you>` as a **Certificate of Vibe Measurement** (LoC · tok/$ · streak · agents · rank · title), built for flexing. Global rank. Efficiency percentile. Prefilled share links — X · LinkedIn · Facebook · Bluesky.
 
 **Share to Stories** — the certificate page also renders a vertical 9:16 **story card** (Spotify-Wrapped-style stat reveal) and a *Share to Stories* button. On mobile it hands the card straight to your phone's native share sheet — Instagram, WhatsApp, Facebook, Messenger; on desktop it downloads the card to post. (Stories are app-only, so this is the only way in — same mechanism Wrapped uses.)
 
 ## Privacy (read this, HN)
 
-- The default run makes **zero network calls**. Zero.
-- `--submit` sends **aggregates only** — fourteen fields: aggregate stats, achievement ids, your coding-agent names, commit streak, and ship outcomes (features shipped / PRs merged). No paths, no repo names, no prompts, no code. Ever.
-- Before anything is sent, the CLI prints the **exact JSON payload** and asks.
+- The scan is local. The default run makes **zero network calls until you say yes** to the publish question. `n`, Ctrl+C, `--json`, CI and any run without a terminal send nothing, unless you pass `--submit --yes`.
+- Publishing sends **aggregates only** — fourteen fields: aggregate stats, achievement ids, your coding-agent names, commit streak, and ship outcomes (features shipped / PRs merged). No paths, no repo names, no prompts, no code. Ever.
+- Before anything is sent, the CLI prints the **JSON payload** and asks. After your yes it recalculates two numbers against the live board, `vibe_score` and `breakdown.efficiency`, and prints them.
 - `--share` also sends nothing: it *prints* a URL carrying your display numbers. Opening or posting that link is your choice, and the card it renders is marked unverified.
 - Time metrics come from timestamps already inside your transcripts. Nothing watches your screen, and no window titles, paths, or filenames are read, stored, or sent.
 - Don't trust us — read the ~140 lines: [`packages/cli/src/payload.ts`](packages/cli/src/payload.ts) and [`packages/cli/src/submit.ts`](packages/cli/src/submit.ts). Details: [PRIVACY.md](PRIVACY.md).
@@ -113,15 +115,16 @@ Your **Vibe Wrapped** for the month — commits, busiest day, streak, top langua
 ## Flags
 
 ```
-npx viberuler                # scan + scorecard (100% local)
+npx viberuler                # scan + scorecard, then asks whether to publish
+npx viberuler --no-submit    # scan + scorecard only, no question
 npx viberuler audit          # audit your rig — see below
-npx viberuler --submit       # push to the global leaderboard
-npx viberuler payload        # show exactly what --submit WOULD send
+npx viberuler --submit --yes # publish without a question, for scripts
+npx viberuler payload        # show what publishing WOULD send
 npx viberuler --json         # machine-readable
 npx viberuler --scan-dir ~/code --since 2026-01-01
 npx viberuler --scan-dir ~/work --scan-dir ~/oss   # repeatable — scans ALL repos under each root
 npx viberuler --author-email old@example.com       # repeatable — also count commits under an older email
-npx viberuler --github <handle>   # add your stars (the only other network call)
+npx viberuler --github <handle>   # add your stars (one network call)
 npx viberuler --share        # print a shareable card URL (nothing is sent)
 npx viberuler audit --idle-gap 5             # pause (minutes) that stops counting as attention
 npx viberuler audit --compare 2026-06-01..2026-07-01   # that window vs the equally long one after it

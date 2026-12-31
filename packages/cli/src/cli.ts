@@ -2,7 +2,6 @@ import { parseArgs } from 'node:util';
 import { homedir } from 'node:os';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createInterface } from 'node:readline/promises';
 import type { Collector, ScanContext, RawStats } from './types.js';
 import { emptyStats, mergeStats, totalTokens } from './merge.js';
 import { claudeCodeCollector } from './collectors/claude-code.js';
@@ -22,6 +21,7 @@ import { runAudit, runAuditCompare } from './audit.js';
 import { loadMarketRates } from './market.js';
 import { renderAudit } from './render-audit.js';
 import { buildPayload } from './payload.js';
+import { askLine, boardHost, isInteractive, isYes } from './ask.js';
 import {
   DEFAULT_API,
   DEFAULT_CLIENT_ID,
@@ -82,7 +82,8 @@ const USAGE = `viberuler — the benchmark for vibe coders
 Usage: viberuler [payload] [options]
 
 Commands:
-  (default)            scan + render your scorecard (100% local)
+  (default)            scan + render your scorecard, then ask whether to publish it
+                       (nothing is sent before you say yes)
   payload              print the exact JSON that --submit WOULD send (nothing is sent)
   wrapped              monthly recap card — needs --month YYYY-MM (Claude Code + git)
   audit                audit your rig: cache economy, context amplification,
@@ -102,13 +103,15 @@ Options:
                        anonymous catalog GET, cached a day, offline fallback
   --month <YYYY-MM>    the month for \`wrapped\`
   --idle-gap <min>     max pause before idle, in minutes (default: 3)
-  --github <handle>    also pull public GitHub stars    (the only network call)
+  --github <handle>    also pull public GitHub stars    (one network call)
   --api <url>          custom API base URL              (default: https://viberuler.dev)
   --json               machine-readable full report
   --no-color           plain output
   --share              print a shareable card URL (nothing is sent)
-  --submit             push your score to the global leaderboard (GitHub device flow)
-  --yes                skip the submit confirmation
+  --submit             publish on the public board (GitHub device flow); fails if
+                       it cannot, so scripts can rely on it
+  --yes                with --submit: skip the question
+  --no-submit          only the scorecard, no question
   --version            print version
   --help               this help
 
@@ -175,7 +178,11 @@ const SOURCE_LABELS: Record<string, string> = {
 export async function main(
   argv: string[],
   out: (line: string) => void = console.log,
-  deps: { fetchImpl?: typeof fetch } = {},
+  deps: {
+    fetchImpl?: typeof fetch;
+    /** Test seam. Without it the question needs a real terminal on both ends. */
+    ask?: (question: string) => Promise<string | null>;
+  } = {},
 ): Promise<number> {
   let parsed;
   try {
@@ -194,6 +201,7 @@ export async function main(
         json: { type: 'boolean' },
         'no-color': { type: 'boolean' },
         submit: { type: 'boolean' },
+        'no-submit': { type: 'boolean' },
         share: { type: 'boolean' },
         api: { type: 'string' },
         yes: { type: 'boolean' },
@@ -215,6 +223,11 @@ export async function main(
   const command = positionals[0] ?? 'card';
   if (command !== 'card' && command !== 'payload' && command !== 'wrapped' && command !== 'audit') {
     process.stderr.write(`Unknown command: ${command}\n${USAGE}`);
+    return 1;
+  }
+
+  if (command === 'payload' && values.submit) {
+    process.stderr.write('payload never sends anything: use --submit without it\n');
     return 1;
   }
 
@@ -332,33 +345,41 @@ export async function main(
     return timeReportPromise;
   };
 
-  if (values.submit) {
-    const apiBase = values.api ?? process.env.VIBERULER_API ?? DEFAULT_API;
+  const apiBase = values.api || process.env.VIBERULER_API || DEFAULT_API;
+  const host = boardHost(apiBase);
+  const colors = shouldColor(Boolean(values['no-color']));
+  const canAsk = deps.ask !== undefined || isInteractive(process.stdin, process.stdout);
+  const ask = deps.ask ?? askLine;
+
+  // The live percentile changes the score, and asking for it is a request. It
+  // runs only after consent: --yes, or an answer to the question.
+  const applyLivePercentile = async (): Promise<void> => {
+    if (report.tokPerUsd === null) return;
+    const live = await fetchPercentile(apiBase, report.tokPerUsd, deps.fetchImpl);
+    if (live !== null) report = computeScore(stats, live);
+  };
+
+  const askToPublish = async (): Promise<boolean> => {
+    out('');
+    out('This is EVERYTHING that leaves your machine, and only if you say yes:');
+    out(JSON.stringify(buildPayload(report, version()), null, 2));
+    out('vibe_score and breakdown.efficiency are recalculated against the live board before sending.');
+    out(`Scanned: ${ctx.scanDirs.join(', ')}. If you are already on the board, this replaces your entry.`);
+    out('');
+    return isYes(
+      await ask(`Publish this on the public board at ${host}, under your GitHub name? Enter = yes, n = no [Y/n] `),
+    );
+  };
+
+  const publish = async (alreadyShown: boolean): Promise<number> => {
     const clientId = process.env.VIBERULER_GITHUB_CLIENT_ID ?? DEFAULT_CLIENT_ID;
-
-    if (report.tokPerUsd !== null) {
-      const live = await fetchPercentile(apiBase, report.tokPerUsd, deps.fetchImpl);
-      if (live !== null) report = computeScore(stats, live);
-    }
-
-    const colors = shouldColor(Boolean(values['no-color']));
-    const timeReport = await getTimeReport();
-    out(renderCard(report, { colors, version: version(), timeReport }));
-
     const payload = buildPayload(report, version());
     out('');
-    out('This is EVERYTHING that leaves your machine:');
-    out(JSON.stringify(payload, null, 2));
-
-    if (!values.yes) {
-      if (!process.stdin.isTTY) {
-        process.stderr.write('refusing to submit without --yes in non-interactive mode\n');
-        return 1;
-      }
-      const rl = createInterface({ input: process.stdin, output: process.stderr });
-      const answer = (await rl.question('Submit to the global leaderboard? [y/N] ')).trim().toLowerCase();
-      rl.close();
-      if (answer !== 'y' && answer !== 'yes') { out('aborted.'); return 1; }
+    if (alreadyShown) {
+      out(`Sending the fields above with vibe_score ${payload.vibe_score} and breakdown.efficiency ${payload.breakdown.efficiency}.`);
+    } else {
+      out('This is EVERYTHING that leaves your machine:');
+      out(JSON.stringify(payload, null, 2));
     }
 
     try {
@@ -400,6 +421,25 @@ export async function main(
       process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
       return 1;
     }
+  };
+
+  // --no-submit wins over --submit: when the two disagree, nothing is sent.
+  if (values.submit && !values['no-submit']) {
+    if (host === null) {
+      process.stderr.write(`cannot submit: ${apiBase} is not an http(s) URL (--api or VIBERULER_API)\n`);
+      return 1;
+    }
+    if (!values.yes && !canAsk) {
+      process.stderr.write('refusing to submit without --yes in non-interactive mode\n');
+      return 1;
+    }
+    if (values.yes) await applyLivePercentile();
+    out(renderCard(report, { colors, version: version(), timeReport: await getTimeReport() }));
+    if (!values.yes) {
+      if (!(await askToPublish())) { out('Nothing was sent.'); return 1; }
+      await applyLivePercentile();
+    }
+    return publish(!values.yes);
   }
 
   if (command === 'payload') {
@@ -410,12 +450,10 @@ export async function main(
     out(JSON.stringify(report, null, 2));
     return 0;
   }
-  const colors = shouldColor(Boolean(values['no-color']));
   const timeReport = await getTimeReport();
   out(renderCard(report, { colors, version: version(), timeReport }));
 
   if (values.share) {
-    const apiBase = values.api ?? process.env.VIBERULER_API ?? DEFAULT_API;
     const payload = buildPayload(report, version());
     const cardData: ShareCardData = {
       v: payload.client_version,
@@ -448,7 +486,14 @@ export async function main(
   const formattedScanDirs = ctx.scanDirs.map((d) => (/\s/.test(d) ? `"${d}"` : d)).join(' ');
   out('');
   out(c.dim('share:  viberuler --share'));
-  out(c.dim(`board:  viberuler --scan-dir ${formattedScanDirs} --submit`));
+  const boardHint = c.dim(`board:  viberuler --scan-dir ${formattedScanDirs} --submit`);
+
+  // Ask after a plain scan only. A --since window is not the whole rig and would
+  // replace the full result on the board; an empty scan has nothing to publish.
+  const hasResult = report.stats.locTotal > 0 || totalTokens(report.stats.tokens) > 0;
+  const askNow =
+    canAsk && host !== null && !process.env.CI && !values['no-submit'] && !values.share && values.since === undefined && hasResult;
+  if (!askNow) out(boardHint);
 
   if (stats.projects === 0 && (await isInsideGitRepo(ctx.scanDirs))) {
     out(
@@ -456,6 +501,16 @@ export async function main(
         'hint: no projects found — if your repos live under an outer repo, point --scan-dir at the folder that holds them',
       ),
     );
+  }
+
+  if (askNow) {
+    if (!(await askToPublish())) {
+      out('Nothing was sent.');
+      out(boardHint);
+      return 0;
+    }
+    await applyLivePercentile();
+    return publish(true);
   }
 
   return 0;

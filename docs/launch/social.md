@@ -14,7 +14,7 @@ npx viberuler
 [attach: viberuler.dev/u/master5d — OG card renders in the preview]
 
 **2/**
-It scans your rig locally (zero network calls by default):
+It scans your rig locally (no request until you say yes):
 
 🧠 Claude Code + Codex logs → tokens & cost
 ⚡ your git repos → LoC, commits, streaks
@@ -23,7 +23,7 @@ It scans your rig locally (zero network calls by default):
 Then one meme-grade scorecard. The math is published, the ranks are not serious. Both on purpose.
 
 **3/**
-Opt-in global leaderboard: GitHub login, nine aggregate numbers, payload printed before send.
+Public leaderboard: the CLI asks after the scan. GitHub login, fourteen aggregate fields, payload printed before send.
 
 The formula rewards efficiency, not volume — cache-hit discipline beats brute force.
 
@@ -41,7 +41,7 @@ I shipped a small open-source benchmark this week: viberuler.
 
 One command — `npx viberuler` — scans your AI-assisted coding activity locally (Claude Code / Codex logs + git history) and computes a score around one metric I think matters more than any other in this new workflow: **tokens per dollar**. Volume is easy; efficiency is the skill.
 
-Design constraints I held: zero network calls by default, aggregates-only opt-in leaderboard with the exact payload printed before send, and a fully published methodology. The rank names are memes; the measurement isn't.
+Design constraints I held: no request before the user says yes, an aggregates-only leaderboard with the payload printed before send, and a fully published methodology. The rank names are memes; the measurement isn't.
 
 If you build with AI daily, I'd genuinely like to see your number. And if your agent of choice isn't supported yet — the collector interface is two methods, PRs welcome.
 

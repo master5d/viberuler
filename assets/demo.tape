@@ -31,7 +31,7 @@ Set Shell bash
 Set Theme { "name": "Bureau", "background": "#0b0e14", "foreground": "#c9c2ad", "cursor": "#b388ff", "selection": "#2a2f3a", "black": "#11151f", "brightBlack": "#8a8f9c", "red": "#ff5252", "brightRed": "#ff8a80", "green": "#69f0ae", "brightGreen": "#b9f6ca", "yellow": "#ffd54f", "brightYellow": "#ffe082", "blue": "#b388ff", "brightBlue": "#c9a9ff", "magenta": "#b388ff", "brightMagenta": "#c9a9ff", "cyan": "#4dd0e1", "brightCyan": "#84ffff", "white": "#c9c2ad", "brightWhite": "#f5f2e9" }
 
 # 1) The hero: scan locally, print the scorecard.
-Type "npx viberuler"
+Type "npx viberuler --no-submit"
 Sleep 500ms
 Enter
 Sleep 1500ms

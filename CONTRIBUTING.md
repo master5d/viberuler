@@ -70,8 +70,9 @@ agent name.
 
 ## The rules that actually get PRs rejected
 
-- **Zero network calls.** The default run is offline and stays offline. The only
-  network paths in the whole CLI are `--github` and `--submit`.
+- **No request before a yes.** The scan is offline and stays offline. The default
+  run may go online only after the user says yes to the publish question. The other
+  network paths are the ones listed in [PRIVACY.md](PRIVACY.md).
 - **Never widen the submit payload.** It is fourteen aggregate fields, frozen,
   and the server rejects a payload with any extra key. Tool names, file paths,
   and repo names are a fingerprint of how someone works — they do not leave the

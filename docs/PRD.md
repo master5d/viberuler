@@ -42,7 +42,7 @@
 |---|---|---|
 | Разработчик, который пишет код с AI-агентами (Claude Code, Codex, Cursor, Gemini CLI, Cline-семейство) | [док: `README.md`; код: `packages/cli/src/collectors/`] | узнать свой расход и tok/$; получить карточку для скриншота; месячный Wrapped; встроить счёт в statusline |
 | Тот же разработчик как владелец «рига» (настроек агента) | [док: `README.md` «Rig audit»] | `audit`: кэш, усиление контекста, холодный контекст, мёртвые MCP-серверы, классы потерь контекста, сравнение окон до/после |
-| Участник публичного лидерборда | [док: `README.md` «The leaderboard»; код: `packages/worker/src/routes/`] | `--submit` через GitHub device flow → сертификат `/u/<login>`, ранг, перцентиль, шаринг (X, LinkedIn, Facebook, Bluesky, Stories) |
+| Участник публичного лидерборда | [док: `README.md` «The leaderboard»; код: `packages/worker/src/routes/`] | «да» после скана или `--submit`, GitHub device flow → сертификат `/u/<login>`, ранг, перцентиль, шаринг (X, LinkedIn, Facebook, Bluesky, Stories) |
 | Зритель чужой карточки | [спек: design «Virality loop»] | увидеть карточку, скопировать `npx viberuler`, запустить — замыкание вирусной петли |
 | Посетитель витрины | [owner 2026-12-31; спек: `2026-12-31-oss-showcase-design.md`] | понять, что лаборатория выпустила; скопировать команду установки; открыть исходники или живое демо |
 | Контрибьютор (внешний) | [док: `CONTRIBUTING.md`] | добавить коллектор нового агента (~70 строк и тест) |
@@ -84,7 +84,8 @@ roadmap открыт и противоречит позиции «mirror, not a 
 ### Анти-цели (viberuler никогда не делает)
 
 - Выгрузка сырых данных: «No raw-data upload, ever.» [спек: design «Non-goals (v1)»]
-- Сетевые вызовы при запуске по умолчанию: «The default run makes zero network calls.» [док: `README.md`, `PRIVACY.md`]
+- Сетевой вызов до согласия: запуск по умолчанию спрашивает о публикации, до «да» запросов нет, молча не публикует.
+  [owner 2026-12-31 «go на вариант 1»; до этого — «The default run makes zero network calls.»; док: `PRIVACY.md`]
 - Телеметрия: «No telemetry, no analytics, no "anonymous usage statistics", no phone-home version check.»
   [док: `PRIVACY.md`]
 - Расширение submit-payload: «Never widen the submit payload.» [док: `CONTRIBUTING.md`]
@@ -98,7 +99,7 @@ roadmap открыт и противоречит позиции «mirror, not a 
 
 | # | Требование | Статус |
 |---|---|---|
-| F1 | `npx viberuler` — скан домашнего каталога (или `--scan-dir`, повторяемый), карточка в терминале, 100% локально | [код: `packages/cli/src/cli.ts`, `render.ts`] |
+| F1 | `npx viberuler` — скан домашнего каталога (или `--scan-dir`, повторяемый), карточка в терминале; скан локальный, затем вопрос F29 | [код: `packages/cli/src/cli.ts`, `render.ts`] |
 | F2 | Коллекторы: Claude Code (дедуп `message.id + requestId`), Codex, Cursor (оценка снизу), Gemini CLI, Cline / Roo Code / KiloCode, git, GitHub (опц.), LiteLLM-гейтвей (опц.) | [код: `packages/cli/src/collectors/`; док: `CONTRIBUTING.md`] |
 | F3 | Реестр агентов «в конюшне» по маркерным каталогам | [код: `packages/cli/src/collectors/agents.ts`] |
 | F4 | Модель цены: снимок прайс-таблицы на релиз, тарифы записи кэша, цена по модели для Codex; cached ⊂ input у Codex | [код: `packages/cli/src/pricing.ts`; док: `METHODOLOGY.md` §2; спек: v0.3-epic S1] |
@@ -113,7 +114,7 @@ roadmap открыт и противоречит позиции «mirror, not a 
 | F13 | Запас лимитов Codex (5h / неделя) из записей `rate_limits`; нет записи — нет строки, не «0%» | [док: `README.md`, `METHODOLOGY.md` §7] |
 | F14 | `wrapped --month YYYY-MM` — месячный отчёт, локально | [код: `packages/cli/src/wrapped.ts`; спек: план `docs/superpowers/plans/2026-07-08-viberuler-s7-vibe-wrapped.md`] |
 | F15 | `payload` — показать ровно то, что отправит `--submit`; `--json` | [код: `packages/cli/src/payload.ts`; док: `PRIVACY.md`] |
-| F16 | `--submit`: печать JSON, подтверждение y/N или `--yes`, GitHub device flow, 14 агрегатных полей | [код: `packages/cli/src/submit.ts`, `payload.ts`] |
+| F16 | `--submit`: печать JSON, подтверждение Y/n или `--yes`, GitHub device flow, 14 агрегатных полей | [код: `packages/cli/src/submit.ts`, `payload.ts`] |
 | F17 | `--share`: URL карточки `/card?d=…` из данных в ссылке, ничего не пишется в D1 | [спек: pre-hn F1; код: `packages/cli/src/share-card.ts`, `packages/worker/src/routes/card.ts`] |
 | F18 | `--github <handle>` — звёзды (до 500 репо) | [код: `packages/cli/src/collectors/github.ts`; док: `METHODOLOGY.md` §7] |
 | F19 | Worker: `/`, `/leaderboard`, `/api/leaderboard`, `/api/percentile`, `/api/stats-badge`, `/api/submit`, `/api/contact`, `/u/<login>`, `/card`, `/og/`, `/story/`, `/api/health` | [код: `packages/worker/src/index.ts`, `routes/`] |
@@ -126,6 +127,7 @@ roadmap открыт и противоречит позиции «mirror, not a 
 | F26 | Витрина `/`: линейка года, 13 проектов из одного списка, лидерборд, форма связи | [код: `packages/worker/src/data/projects.ts`, `ruler.ts`, `routes/home.ts`] |
 | F27 | Скрытый отчёт года `/2026` за красным упором линейки; в меню и sitemap его нет | [код: `packages/worker/src/routes/year.ts`] |
 | F28 | `--author-email` (повторяемый) — коммиты под старыми адресами; адреса не покидают машину | [код: `packages/cli/src/collectors/git.ts`] |
+| F29 | После обычного скана в терминале — вопрос «Publish this on the public board?», Enter = да; `--no-submit`, `--json`, `--share`, `--since`, CI, нет терминала или данных → без вопроса и без отправки | [owner 2026-12-31; код: `packages/cli/src/ask.ts`, `cli.ts`] |
 
 ## 5. Нефункциональные требования
 
@@ -136,7 +138,7 @@ roadmap открыт и противоречит позиции «mirror, not a 
 - `audit` читает транскрипты Claude Code и MCP-конфиг, работает целиком локально, пути `--submit` не имеет.
   [док: `PRIVACY.md`]
 - `--agent-home` расширяет то, что **читается**, никогда — то, что **отправляется**. [док: `PRIVACY.md`]
-- Сетевые пути CLI — только `--github`, `--submit`, `audit --market` (opt-in). [док: `PRIVACY.md`, `README.md`]
+- Сетевые пути CLI — только «да» на вопрос о публикации, `--github`, `--submit`, `audit --market`, `LITELLM_BASE_URL`. [док: `PRIVACY.md`, `README.md`]
 - Проверяемость вместо доверия: `payload`, баннер «This is EVERYTHING that leaves your machine», открытый бэкенд.
   [док: `PRIVACY.md`]
 - Идентичность: GitHub login, числовой id, аватар, дата создания аккаунта — то, что уже публично. [док: `PRIVACY.md`]
