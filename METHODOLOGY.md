@@ -13,7 +13,7 @@ Everything is read **locally**. The scanner never uploads raw data (see [PRIVACY
 | **Cline family** | `…/globalStorage/<ext-id>/tasks/<taskId>/ui_messages.json` for Cline (`saoudrizwan.claude-dev`, `cline.cline`), Roo Code (`rooveterinaryinc.roo-cline`), KiloCode (`kilocode.kilo-code`), across VS Code / Insiders / VSCodium and `~/.cline/data` | Token counts come from `say:"api_req_started"` messages (a JSON object encoded inside the `text` string). Cost uses Cline's own logged `cost` when present, else the sonnet-tier table. Tasks synced across installs are de-duplicated by task id. Override the search roots with `VIBERULER_CLINE_STORAGE`. Source: [`packages/cli/src/collectors/cline.ts`](packages/cli/src/collectors/cline.ts) |
 | **Gemini CLI** | `${GEMINI_DATA_DIR:-~/.gemini}/tmp/<project>/chats/**/*.jsonl` — assistant-message `tokens` objects | Session logs replay the full message array, so tokens are de-duplicated by message id. Buckets map input→input, output+thoughts+tool→output, cached→cache-read. Priced at API-equivalent Gemini rates (flash/2.5-pro). Antigravity's own `~/.gemini/antigravity-cli` tree is never read (its agentic transcripts carry no token counts); but because Antigravity reuses the `~/.gemini` home, when it is present these `tmp/chats` sessions are attributed to **Antigravity** rather than Gemini CLI. Source: [`packages/cli/src/collectors/gemini.ts`](packages/cli/src/collectors/gemini.ts) |
 | **Cursor** (estimated) | `state.vscdb` (SQLite) in Cursor's globalStorage — `cursorDiskKV` rows keyed `composerData:*`, input tokens at `promptTokenBreakdown` | **Input-side lower bound only**: output and cache tokens aren't stored locally, so Cursor contributes input tokens (priced API-equivalent at the sonnet tier) with an `estimated` warning. Override the search dir with `VIBERULER_CURSOR_STORAGE`; needs Node 22.5+ (`node:sqlite`). Source: [`packages/cli/src/collectors/cursor.ts`](packages/cli/src/collectors/cursor.ts) |
-| **git** | Repos discovered under `--scan-dir` (default: your home dir, depth ≤ 5, `node_modules`/`.venv`/`dist`-style dirs skipped) | **LoC = lines you added in your own commits** — `git log --author=<your git user.email> --no-merges --numstat`, summed over files with a recognized code extension, minus [generated output](#loc-is-what-you-wrote). Merges are excluded so a merge commit cannot re-count the branch it absorbs. Commits/streaks come from the same log — only repos where **you** authored commits count, **aggregated across every repo** under the scan root(s). Ship outcomes too: `feats_shipped` = commits with a conventional `feat:` subject, `prs_merged` = merge commits + squash-merged PRs (`… (#123)`). `--since` now filters LoC as well, since LoC became a flow metric. Source: [`packages/cli/src/collectors/git.ts`](packages/cli/src/collectors/git.ts) |
+| **git** | Repos discovered under `--scan-dir` (default: your home dir, depth ≤ 5, `node_modules`/`.venv`/`dist`-style dirs skipped) | **LoC = lines you added in your own commits** — `git log --author=<your email> --no-merges --numstat`, summed over files with a recognized code extension, minus [generated output](#loc-is-what-you-wrote). Merges are excluded so a merge commit cannot re-count the branch it absorbs. Your email is git `user.email`, plus every `--author-email` you add; a commit is counted once. Inside a repository, folders named `fixtures`, `__fixtures__`, `testdata` or `test-data` are not searched for more repositories. Commits/streaks come from the same log — only repos where **you** authored commits count, **aggregated across every repo** under the scan root(s). Ship outcomes too: `feats_shipped` = commits with a conventional `feat:` subject, `prs_merged` = merge commits + squash-merged PRs (`… (#123)`). `--since` now filters LoC as well, since LoC became a flow metric. Source: [`packages/cli/src/collectors/git.ts`](packages/cli/src/collectors/git.ts) |
 | **GitHub** (opt-in) | Public repos of `--github <handle>` — star counts only | The only network call outside `--submit`. Paginated up to 5 pages (500 repos). Source: [`packages/cli/src/collectors/github.ts`](packages/cli/src/collectors/github.ts) |
 | **LiteLLM gateway** (opt-in) | Spend logs of your self-hosted gateway — tokens your *self-built* agents burned | Activates only when you set `LITELLM_SPEND_DB` (SQLite path, needs Node 22.5+) or `LITELLM_BASE_URL` + `LITELLM_API_KEY` (`GET /spend/logs`). Cost: logged `spend` when present, else the price table below for known model prefixes, else **$0 with a printed warning** — free-tier tokens are honestly free, and yes, that inflates your tok/$. Source: [`packages/cli/src/collectors/litellm.ts`](packages/cli/src/collectors/litellm.ts) |
 | **Agents roster** | Marker dirs/files in your home (`.claude/projects`, `.codex/sessions`, `.cursor`, `.gemini/antigravity-cli`, …) | Pure local `stat` probes → the `🤖 N agents in the stable` card line. Antigravity reuses the `~/.gemini` home, so when it is present it **supersedes** a leftover `Gemini CLI` marker. Your agent **names**, commit streak, and ship outcomes (features shipped / PRs merged) are part of the submit payload (they render on your certificate) — that's the only roster detail sent; no paths or per-agent data. Source: [`packages/cli/src/collectors/agents.ts`](packages/cli/src/collectors/agents.ts) |
@@ -22,21 +22,32 @@ Collectors are plugins behind a 2-method interface (`detect` / `collect`). Winds
 
 ## 2. Cost model
 
-Costs are computed from a **bundled static price table** (USD per million tokens), snapshotted **2026-09-27** (`PRICES_SNAPSHOT_DATE`) and refreshed together with its date each release. Historical usage is priced at the snapshot rates — we do not model per-date price history, so month-old tokens are valued at today's prices (same tradeoff as ccusage; keeps the scan dependency-free and offline). Source: [`packages/cli/src/pricing.ts`](packages/cli/src/pricing.ts).
+Costs are computed from a **bundled static price table** (USD per million tokens), snapshotted **2026-12-31** for the Claude and OpenAI rows (`PRICES_SNAPSHOT_DATE`) and **2026-09-27** for the Gemini and open-weight rows (`MARKET_PRICES_SNAPSHOT_DATE`). Rows and their date are refreshed together. Historical usage is priced at the snapshot rates — we do not model per-date price history, so month-old tokens are valued at today's prices (same tradeoff as ccusage; keeps the scan dependency-free and offline). Source: [`packages/cli/src/pricing.ts`](packages/cli/src/pricing.ts).
 
 | Model family (prefix match) | Input | Output | Cache write | Cache read |
 |---|---|---|---|---|
-| `claude-opus` | 5 | 25 | 6.25 | 0.50 |
+| `claude-opus`, `claude-opus-5` | 5 | 25 | 6.25 | 0.50 |
+| `claude-opus-4-1`, Opus 4 (`claude-opus-4-2025…`) | 15 | 75 | 18.75 | 1.50 |
 | `claude-sonnet` | 3 | 15 | 3.75 | 0.30 |
 | `claude-sonnet-5` | 2 | 10 | 2.50 | 0.20 |
+| `claude-sonnet-5-5` / `claude-sonnet-5-6` | 2 | 10 | 2.50 | 0.10 |
 | `claude-haiku` | 1 | 5 | 1.25 | 0.10 |
+| `claude-haiku-5-5`, input up to 100,000 tokens | 0.10 | 0.50 | 0.125 | 0.01 |
+| `claude-haiku-5-5`, input over 100,000 tokens | 0.50 | 2.50 | 0.625 | 0.05 |
 | `claude-fable` / `claude-mythos` | 10 | 50 | 12.50 | 1.00 |
-| `claude-opus-5-5` | 4 | 20 | 5 | 0.20 |
+| `claude-opus-5-5` / `claude-opus-5-6` | 4 | 20 | 5 | 0.20 |
 | `claude-fable-5-1` / `claude-mythos-5-1` | 10 | 50 | 12.50 | 0.25 |
+| `claude-fable-5-2` / `claude-mythos-5-2` | 8 | 40 | 10 | 0.20 |
 | `codex-default` (unknown Codex model) | 1.25 | 10 | 1.25 | 0.125 |
-| `gpt-6-astra` | 10 | 50 | = input | 1.00 |
-| `gpt-5.6-sol` | 4 | 20 | = input | 0.40 |
-| `gpt-5.6-luna` | 0.20 | 1.20 | = input | 0.02 |
+| `gpt-6.3-astra` / `gpt-6.2-astra` | 8 | 40 | 10 | 0.40 |
+| `gpt-6-astra` | 10 | 50 | 12.50 | 1.00 |
+| `gpt-6.2-sol` / `gpt-6.1-sol` | 2 | 10 | 2.50 | 0.10 |
+| `gpt-6-sol` | 2 | 10 | 2.50 | 0.20 |
+| `gpt-6.1-terra` | 1 | 5 | 1.25 | 0.05 |
+| `gpt-6-luna` | 0.10 | 0.50 | 0.125 | 0.01 |
+| `gpt-5.6-sol` | 5 | 30 | 6.25 | 0.50 |
+| `gpt-5.6-terra` | 2 | 12 | 2.50 | 0.20 |
+| `gpt-5.6-luna` | 0.20 | 1.20 | 0.25 | 0.02 |
 | `gpt-5.5` | 5 | 30 | = input | 0.50 |
 | `gpt-5.3-codex` | 1.75 | 14 | = input | 0.175 |
 | `gemini-2.5-pro` | 1.25 | 10 | 1.25 | 0.31 |
@@ -59,10 +70,11 @@ input. Model ids are matched on their **last path segment**, so
 `openrouter/moonshotai/kimi-k3` and `kimi-k3` price identically.
 
 - **Cache writes are tiered.** The Claude rows' cache-write column is the 5-minute (1.25× input) rate. When Claude Code logs carry the `usage.cache_creation` breakdown, the 1-hour portion is billed at **2× input** (`ephemeral_1h_input_tokens`). Legacy logs without the breakdown fall back to the 5-minute rate, which **undercounts** 1h-heavy sessions — a documented, conservative-for-your-wallet simplification.
-- Unknown Claude models fall back to the **sonnet** tier.
-- **Two models break the 0.1× cache-read rule** (Anthropic pricing page, 2026-09-27): Opus 5.5 reads cache at 0.05× input and Fable/Mythos 5.1 at 0.025×. Cache reads are most of a heavy rig's tokens, so pricing these two through the generic `claude-opus` / `claude-fable` rows overstated them several times over; they have their own rows since 0.8.0.
+- Unknown Claude models are priced at the nearest older row of their family, or at the **sonnet** tier. Since 0.9.0 the scan **names a Claude 5 or later model that has no row of its own**, with its token count.
+- **Some models break the 0.1× cache-read rule** (Anthropic pricing page, 2026-12-31): Opus and Sonnet 5.5 and 5.6 read cache at 0.05× input, Fable and Mythos 5.1 and 5.2 at 0.025×. Cache reads are most of a heavy rig's tokens, so a generic row overstates these models several times over. Each has its own row.
+- **Long prompts.** Haiku 5.5 costs five times more when one request has over 100,000 input tokens, and we bill each request by its size. OpenAI also charges more above 272,000 input tokens. We read Codex sessions as running totals, so those requests are billed at the short rate: a known undercount.
 - Codex sessions are priced by the model their `turn_context` names. A model the table does not know is priced at `codex-default` (the gpt-5 rate), and the scan **names it in a warning** with its token count — it never silently falls to the sonnet tier. Gateway pool aliases (`codex-pool` and the like) land here: the table cannot know what a self-hosted pool routed to.
-- Claude rates reflect the **June-2026 Anthropic repricing**: Opus 4.x dropped to 5/25, and the Fable/Mythos 5 tier bills at 2× Opus. Usage recorded before the repricing is still valued at these snapshot rates (see the snapshot policy above).
+- Claude rates reflect the **June-2026 Anthropic repricing**: Opus 4.5 and later cost 5/25 (Opus 4 and 4.1 stayed at 15/75), and the Fable/Mythos 5 tier bills at 2× Opus. Usage recorded before the repricing is still valued at these snapshot rates (see the snapshot policy above).
 - **If you're on a subscription**, this is *API-equivalent value*, not what you actually paid. That's deliberate — "I extracted $18,000 of API value from a $200 subscription" **is** the flex, and tokens-per-dollar rewards exactly that.
 - **Self-hosted models aren't free either** — they cost watts and iron. Opt-in
   `VIBERULER_LOCAL_RATE=<USD per Mtok>` prices gateway models matching
@@ -227,7 +239,8 @@ We catch the blatant — client-side and now server-side, cross-checked against 
 - The price table is a snapshot; provider price changes land with the next release.
 - Codex costs are per model, but only for models in the table; the rest are priced at `codex-default` and named in a warning.
 - **Codex plan limits** (the `⏳` line) are the last `rate_limits` record Codex logged per home — what was used when it was written, not what is left now. A window whose reset time has passed prints "reset since last seen" instead of a stale percentage; no record means no line, never "0%". Claude Code logs carry no limit records, so there is no Claude line — getting one would need a network call, and the default run makes none.
-- LoC counts tracked text files by extension — generated code that you commit counts (we can't tell your `dist/` from your poetry; `.gitignore` it like an adult).
+- LoC counts lines you added, by file extension. Generated files are recognised by path and name only, so generated code under an ordinary name still counts.
+- **Commits under an old email are missing until you name it** with `--author-email`. The scan warns only when it finds none of your commits at all.
 - Offline percentile is a curve fit, not the real distribution — submit to get the real one.
 - Repos nested *inside* another git repo **are** scanned (fixed 2026-07-12, [#6](https://github.com/master5d/viberuler/issues/6)): a `.git` does not end the walk, and each nested repo is counted from its own `git log`, so nothing is counted twice. Point `--scan-dir` at the umbrella root — pointing below it drops the umbrella repo's own commits.
 - Cursor figures are an **estimated lower bound** — only per-conversation input tokens are stored locally (`state.vscdb`); output and server-side cache tokens are not, so a Cursor-heavy user is undercounted. The collector invents nothing (it counts only real input tokens, priced at a conservative sonnet-tier rate ≈ 333K tok/$); it can't fabricate cheap tokens. One honest nuance: since Cursor's counted ratio is ~333K tok/$, mixing it into your aggregate nudges tok/$ *toward* that value — so if your other tools already run leaner than ~333K tok/$, adding Cursor slightly lowers your displayed efficiency, and if they run richer, it slightly raises it. Either way it's a conservative real number, never a fabricated one.

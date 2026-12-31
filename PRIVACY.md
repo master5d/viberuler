@@ -7,7 +7,7 @@ Short version: **the scanner reads your machine so that nothing else has to.**
 - File paths, directory names, repo names
 - Your prompts, your conversations, your code — any content of any file
 - Your language mix, per-repo stats, commit messages, email address
-- Anything at all, on a default run: `npx viberuler` makes **zero network calls**. You can verify with any traffic monitor, or by reading the code — every network call in the CLI lives behind the `--github` and `--submit` flags.
+- Anything at all, on a default run: `npx viberuler` makes **zero network calls**. You can verify with any traffic monitor, or by reading the code — every network call in the CLI lives behind the `--github`, `--submit` and `audit --market` flags.
 
 ## `viberuler audit` reads your transcripts — and keeps them
 
@@ -16,7 +16,7 @@ transcripts (`~/.claude/projects/**/*.jsonl`) and your MCP config. Those files
 contain your actual conversations.
 
 It reads them **entirely locally**, prints aggregates, and sends **nothing** —
-`audit` makes zero network calls and has no `--submit` path. Your tool names,
+`audit` makes zero network calls (`audit --market` downloads a public price list and sends nothing about you) and has no `--submit` path. Your tool names,
 session contents, and MCP setup are a fingerprint of how you work; none of it is
 part of the submit payload and none of it ever will be. The audit exists to show
 *you* what your rig costs *you*.
@@ -28,6 +28,8 @@ agent logs outside your OS home — for rigs that keep their agents elsewhere. I
 only ever adds directories to the **local** scan. `CODEX_HOME` and
 `CLAUDE_CONFIG_DIR` are honoured the same way. The payload below does not change:
 no path you point at is ever transmitted, named, or counted separately.
+`--author-email` works the same way: the addresses are used to read your local git
+history and are never sent.
 
 ## What `--submit` sends
 
@@ -76,7 +78,8 @@ Identity comes from GitHub device-flow OAuth: we store your GitHub login, numeri
 | Flag | Endpoint(s) | Purpose |
 |---|---|---|
 | `--github <handle>` | `api.github.com/users/<handle>/repos` | Public star counts (opt-in) |
-| `--submit` | `viberuler.dev/api/percentile` · `github.com/login/device/code` + `github.com/login/oauth/access_token` · `viberuler.dev/api/submit` | Live percentile · device-flow login · the ten-field payload |
+| `audit --market` | `openrouter.ai/api/v1/models` | Current list prices: one anonymous GET, cached for a day |
+| `--submit` | `viberuler.dev/api/percentile` · `github.com/login/device/code` + `github.com/login/oauth/access_token` · `viberuler.dev/api/submit` | Live percentile · device-flow login · the fourteen-field payload |
 
 No telemetry, no analytics, no "anonymous usage statistics", no phone-home version check.
 

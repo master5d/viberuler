@@ -120,6 +120,7 @@ npx viberuler payload        # show exactly what --submit WOULD send
 npx viberuler --json         # machine-readable
 npx viberuler --scan-dir ~/code --since 2026-01-01
 npx viberuler --scan-dir ~/work --scan-dir ~/oss   # repeatable — scans ALL repos under each root
+npx viberuler --author-email old@example.com       # repeatable — also count commits under an older email
 npx viberuler --github <handle>   # add your stars (the only other network call)
 npx viberuler --share        # print a shareable card URL (nothing is sent)
 npx viberuler audit --idle-gap 5             # pause (minutes) that stops counting as attention
@@ -128,6 +129,8 @@ npx viberuler audit --market   # reprice your mix at live market rates (one cata
 ```
 
 A bare run scans every git repo under your **home dir**. If your code lives elsewhere (or in several places), point `--scan-dir` at each root — it's repeatable, and every metric (LoC, commits, features, PRs) is summed across all repos found, so your certificate reflects your whole body of work, not one project.
+
+Only commits under your current git `user.email` count by default. If you changed address, or switched to GitHub's private one, name the older ones with `--author-email`. They are used locally and never sent.
 
 ## Rig audit
 
@@ -243,6 +246,7 @@ Fable 5 · ⚡3982 Context Goblin · 481.5K tok/$
 - [x] `--share` — a self-reported card URL you can post without signing in (unverified by design)
 - [x] Context-waste classes in `audit` + `--compare A..B` — sizes and levers, never savings claims
 - [x] Codex plan headroom — 5h / weekly used share and time to reset, read from the `rate_limits` Codex already logs (no network), one line per Codex home
+- [x] `--author-email` — count your work under older git addresses too
 - [ ] Team leaderboards
 
 **Want your agent on the board?** A collector is ~70 lines and a test: two methods,

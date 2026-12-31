@@ -63,7 +63,11 @@ export function parseGitLog(out: string): { dates: string[]; lateNight: number; 
   return { dates, lateNight, feats, prs };
 }
 
-async function findRepos(root: string, depth = 0, acc: string[] = []): Promise<string[]> {
+// Repositories under these names INSIDE another repository are test data: often
+// broken on purpose, never something you shipped.
+const FIXTURE_DIRS = new Set(['fixtures', '__fixtures__', 'testdata', 'test-data']);
+
+async function findRepos(root: string, depth = 0, acc: string[] = [], insideRepo = false): Promise<string[]> {
   if (depth > MAX_DEPTH) return acc;
   let entries;
   try {
@@ -76,25 +80,37 @@ async function findRepos(root: string, depth = 0, acc: string[] = []): Promise<s
   // .git silently collapsed all of them into one project. Descending is safe
   // because every figure comes from that repo's own `git log` — a nested repo has
   // its own history, invisible to its parent, so nothing is counted twice.
-  if (entries.some((e) => e.name === '.git' && e.isDirectory())) acc.push(root);
+  const isRepo = entries.some((e) => e.name === '.git' && e.isDirectory());
+  if (isRepo) acc.push(root);
+  const nested = insideRepo || isRepo;
 
   for (const e of entries) {
     if (!e.isDirectory()) continue;
     if (e.name.startsWith('.') || SKIP_DIRS.has(e.name)) continue;
-    await findRepos(join(root, e.name), depth + 1, acc);
+    if (nested && FIXTURE_DIRS.has(e.name)) continue;
+    await findRepos(join(root, e.name), depth + 1, acc, nested);
   }
   return acc;
 }
 
-async function authorEmail(ctx: ScanContext): Promise<string | null> {
-  if (ctx.authorEmail) return ctx.authorEmail;
-  try {
-    const { stdout } = await exec('git', ['config', '--get', 'user.email']);
-    return stdout.trim() || null;
-  } catch {
-    return null;
+/**
+ * Every address whose commits are yours. One address is rarely the whole story:
+ * people change jobs, or switch to GitHub's private address, and counting only the
+ * current one silently drops all the work before the change.
+ */
+async function authorEmails(ctx: ScanContext): Promise<string[]> {
+  let base = ctx.authorEmail ?? '';
+  if (!base) {
+    try {
+      base = (await exec('git', ['config', '--get', 'user.email'])).stdout;
+    } catch { /* not configured */ }
   }
+  const all = [...base.split(','), ...(ctx.authorEmails ?? [])].map((e) => e.trim()).filter(Boolean);
+  return [...new Map(all.map((e) => [e.toLowerCase(), e])).values()];
 }
+
+// Several --author flags are an OR, and git prints a matching commit once.
+const authorArgs = (emails: string[]): string[] => emails.map((e) => `--author=${escapeGitAuthorPattern(e)}`);
 
 /**
  * Files a machine wrote. Counting these as "code you shipped" is how a benchmark
@@ -144,7 +160,7 @@ export interface AuthoredLoc {
 
 async function authoredLoc(
   repo: string,
-  email: string,
+  emails: string[],
   since?: Date,
   until?: Date,
 ): Promise<AuthoredLoc> {
@@ -153,7 +169,7 @@ async function authoredLoc(
   const args = [
     '-C', repo, 'log',
     '--regexp-ignore-case',
-    `--author=${escapeGitAuthorPattern(email)}`,
+    ...authorArgs(emails),
     '--no-merges',
     '--numstat',
     '--diff-filter=ACMR',
@@ -193,8 +209,8 @@ export const gitCollector: Collector = {
     }
   },
   async collect(ctx) {
-    const email = await authorEmail(ctx);
-    if (!email) return { sources: ['git'], warnings: ['git: no user.email configured — skipping repo scan'] };
+    const emails = await authorEmails(ctx);
+    if (emails.length === 0) return { sources: ['git'], warnings: ['git: no user.email configured — skipping repo scan'] };
 
     const repos: string[] = [];
     for (const root of ctx.scanDirs) await findRepos(root, 0, repos);
@@ -213,7 +229,7 @@ export const gitCollector: Collector = {
           repo,
           'log',
           '--regexp-ignore-case',
-          `--author=${escapeGitAuthorPattern(email)}`,
+          ...authorArgs(emails),
           '--date=format:%Y-%m-%d %H',
           '--pretty=format:%ad%x09%s',
         ];
@@ -235,7 +251,7 @@ export const gitCollector: Collector = {
           historyRewrites += reflog.split('\n').filter((l) => /^(rebase|reset: moving)/.test(l)).length;
         } catch { /* fresh clone without reflog — fine */ }
 
-        const authored = await authoredLoc(repo, email, ctx.since, ctx.until);
+        const authored = await authoredLoc(repo, emails, ctx.since, ctx.until);
         let repoLoc = 0;
         for (const [lang, n] of Object.entries(authored.byLang)) {
           locByLang[lang] = (locByLang[lang] ?? 0) + n;
@@ -251,6 +267,12 @@ export const gitCollector: Collector = {
         const why = err instanceof Error ? err.message.split('\n')[0] : String(err);
         warnings.push(`git: failed to scan ${repo} — ${why}`);
       }
+    }
+
+    if (repos.length > 0 && projects === 0 && warnings.length === 0 && !ctx.since) {
+      warnings.push(
+        `git: found ${repos.length} repositories, but none has commits by ${emails.join(', ')} — name your other addresses with --author-email`,
+      );
     }
 
     let busiestDay: string | null = null;

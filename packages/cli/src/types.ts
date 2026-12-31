@@ -83,7 +83,10 @@ export interface ScanContext {
   since?: Date;
   until?: Date; // exclusive upper bound for time-windowed recaps (wrapped)
   githubHandle?: string;
-  authorEmail?: string; // test seam / override — real runs read `git config --get user.email`
+  /** Replaces `git config user.email`; may be a comma-separated list. Set by VIBERULER_AUTHOR_EMAIL. */
+  authorEmail?: string;
+  /** Counted in addition to the address above (--author-email, repeatable). Never leaves the machine. */
+  authorEmails?: string[];
   env?: Record<string, string | undefined>; // test seam — real runs pass process.env
   why?: boolean; // audit --why: compute the root-cause attribution section
 }

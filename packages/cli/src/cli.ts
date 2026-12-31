@@ -94,6 +94,8 @@ Options:
   --agent-home <path>  extra agent home, repeatable — for rigs that keep their
                        agents outside the OS home (C:\\agents\\Claude, ...).
                        CODEX_HOME / CLAUDE_CONFIG_DIR are honoured automatically.
+  --author-email <e>   also count commits made with this email, repeatable
+                       (your current git user.email is always counted)
   --since <date>       only count activity since YYYY-MM-DD
   --compare A..B       two windows: the range, then the equally long span after it
   --market             (audit) reprice your mix at current market rates — one
@@ -116,6 +118,7 @@ Env: VIBERULER_LOCAL_RATE=<usd per Mtok>  price self-hosted models at your own
   electricity+hardware rate (VIBERULER_LOCAL_MODELS=<prefix,...> narrows which,
   default "local") instead of an honest but silly $0
 Env: VIBERULER_AGENT_HOMES=<path list>  same as repeating --agent-home
+Env: VIBERULER_AUTHOR_EMAIL=<a@x,b@y>  use these emails instead of git user.email
 `;
 
 function version(): string {
@@ -182,6 +185,7 @@ export async function main(
       options: {
         'scan-dir': { type: 'string', multiple: true },
         'agent-home': { type: 'string', multiple: true },
+        'author-email': { type: 'string', multiple: true },
         since: { type: 'string' },
         compare: { type: 'string' },
         month: { type: 'string' },
@@ -295,6 +299,7 @@ export async function main(
       since: monthStart,
       until: nextMonth,
       authorEmail: process.env.VIBERULER_AUTHOR_EMAIL,
+      authorEmails: values['author-email'],
       env: process.env,
     };
     const wstats = await collectAll(wctx, (s) => process.stderr.write(s + '\n'), [claudeCodeCollector, gitCollector]);
@@ -311,6 +316,7 @@ export async function main(
     since,
     githubHandle: values.github,
     authorEmail: process.env.VIBERULER_AUTHOR_EMAIL,
+    authorEmails: values['author-email'],
     env: process.env,
   };
 

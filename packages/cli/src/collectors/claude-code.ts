@@ -1,7 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Collector, TokenUsage } from '../types.js';
-import { costForUsage } from '../pricing.js';
+import { costForUsage, isUnlistedClaude } from '../pricing.js';
 import { resolveRoots, type RootSpec } from '../roots.js';
 
 export function parseClaudeJsonl(
@@ -9,6 +9,7 @@ export function parseClaudeJsonl(
   seen: Set<string>,
   since?: Date,
   until?: Date,
+  unlisted: Map<string, number> = new Map(),
 ): { tokens: TokenUsage; costUsd: number; skipped: number } {
   const tokens: TokenUsage = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
   let costUsd = 0;
@@ -44,7 +45,11 @@ export function parseClaudeJsonl(
     tokens.cacheWrite += u.cacheWrite;
     tokens.cacheRead += u.cacheRead;
     const cacheWrite1h = usage.cache_creation?.ephemeral_1h_input_tokens ?? 0;
-    costUsd += costForUsage(obj.message.model ?? '', u, { cacheWrite1h });
+    const model: string = obj.message.model ?? '';
+    if (isUnlistedClaude(model)) {
+      unlisted.set(model, (unlisted.get(model) ?? 0) + u.input + u.output + u.cacheWrite + u.cacheRead);
+    }
+    costUsd += costForUsage(model, u, { cacheWrite1h });
   }
   return { tokens, costUsd, skipped };
 }
@@ -83,11 +88,12 @@ export const claudeCodeCollector: Collector = {
     const tokens: TokenUsage = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
     let costUsd = 0;
     let skipped = 0;
+    const unlisted = new Map<string, number>();
 
     for (const root of await resolveRoots(ctx, PROJECTS)) {
       for await (const file of walkJsonl(root)) {
         try {
-          const r = parseClaudeJsonl(await readFile(file, 'utf8'), seen, ctx.since, ctx.until);
+          const r = parseClaudeJsonl(await readFile(file, 'utf8'), seen, ctx.since, ctx.until, unlisted);
           tokens.input += r.tokens.input;
           tokens.output += r.tokens.output;
           tokens.cacheWrite += r.tokens.cacheWrite;
@@ -100,6 +106,11 @@ export const claudeCodeCollector: Collector = {
       }
     }
     const warnings = skipped > 0 ? [`claude-code: skipped ${skipped} malformed line(s)`] : [];
+    for (const [model, n] of unlisted) {
+      warnings.push(
+        `claude-code: model "${model}" is not in the price table — ${n.toLocaleString('en-US')} tokens priced at the nearest older rate`,
+      );
+    }
     return { tokens, costUsd, sources: ['claude-code'], warnings };
   },
 };

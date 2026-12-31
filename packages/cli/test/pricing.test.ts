@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { priceFor, costForUsage, hasKnownPrice, PRICES_SNAPSHOT_DATE } from '../src/pricing.js';
+import { priceFor, costForUsage, hasKnownPrice, isUnlistedClaude, PRICES_SNAPSHOT_DATE } from '../src/pricing.js';
 
 describe('priceFor', () => {
   it('matches model ids by longest prefix', () => {
@@ -91,10 +91,45 @@ describe('models whose cache reads break the 0.1x rule', () => {
   });
 });
 
+describe('Claude models of the 2026-12-31 snapshot', () => {
+  it('gives each current model its own row', () => {
+    expect(priceFor('claude-opus-5-6')).toEqual({ input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 });
+    expect(priceFor('claude-fable-5-2')).toEqual({ input: 8, output: 40, cacheWrite: 10, cacheRead: 0.2 });
+    expect(priceFor('claude-mythos-5-2')).toEqual(priceFor('claude-fable-5-2'));
+    expect(priceFor('claude-sonnet-5-5').cacheRead).toBe(0.1);
+    expect(priceFor('claude-sonnet-5-6').cacheRead).toBe(0.1);
+    expect(priceFor('claude-opus-4-1-20250805').input).toBe(15);
+    expect(priceFor('claude-opus-4-20250514').input).toBe(15);
+    expect(priceFor('claude-opus-4-5-20251101').input).toBe(5);
+  });
+
+  it('bills Haiku 5.5 at the long-prompt rate above 100,000 input tokens', () => {
+    const short = { input: 50_000, output: 1000, cacheWrite: 0, cacheRead: 50_000 };
+    const long = { ...short, cacheRead: 50_001 };
+    expect(costForUsage('claude-haiku-5-5', short)).toBeCloseTo((50_000 * 0.1 + 1000 * 0.5 + 50_000 * 0.01) / 1e6, 12);
+    expect(costForUsage('claude-haiku-5-5', long)).toBeCloseTo((50_000 * 0.5 + 1000 * 2.5 + 50_001 * 0.05) / 1e6, 12);
+  });
+
+  it('knows which Claude models are priced by guess', () => {
+    for (const m of ['claude-opus-5-7', 'claude-sonnet-6', 'claude-haiku-5-6-20270101']) {
+      expect(isUnlistedClaude(m), m).toBe(true);
+    }
+    for (const m of ['claude-opus-5-6[1m]', 'claude-opus-5', 'claude-fable-5-2', 'claude-haiku-4-5-20251001',
+      'claude-sonnet-5-20260601', 'gpt-6-astra', '<synthetic>', '']) {
+      expect(isUnlistedClaude(m), m).toBe(false);
+    }
+  });
+});
+
 describe('OpenAI models seen in Codex sessions', () => {
   it('knows the current list rates', () => {
-    expect(priceFor('gpt-6-astra')).toEqual({ input: 10, output: 50, cacheWrite: 10, cacheRead: 1 });
-    expect(priceFor('gpt-5.6-sol').output).toBe(20);
+    expect(priceFor('gpt-6-astra')).toEqual({ input: 10, output: 50, cacheWrite: 12.5, cacheRead: 1 });
+    expect(priceFor('gpt-6.3-astra')).toEqual({ input: 8, output: 40, cacheWrite: 10, cacheRead: 0.4 });
+    expect(priceFor('gpt-6.2-astra')).toEqual(priceFor('gpt-6.3-astra'));
+    expect(priceFor('gpt-6.2-sol')).toEqual({ input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 });
+    expect(priceFor('gpt-6.1-terra').input).toBe(1);
+    expect(priceFor('gpt-6-luna').cacheRead).toBeCloseTo(0.01, 10);
+    expect(priceFor('gpt-5.6-sol').output).toBe(30);
     expect(priceFor('gpt-5.6-luna').cacheRead).toBeCloseTo(0.02, 10);
     expect(priceFor('gpt-5.5').output).toBe(30);
     expect(hasKnownPrice('gpt-5.1-codex-mini')).toBe(false);

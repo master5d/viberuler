@@ -8,7 +8,7 @@ labelled `good first issue`. Each is about 70 lines plus a test.
 ```bash
 git clone https://github.com/master5d/viberuler && cd viberuler
 npm install
-npm test --workspace packages/cli        # 188 tests, ~10s
+npm test --workspace packages/cli
 ```
 
 ## Add a collector in three steps

@@ -237,6 +237,59 @@ describe('gitCollector (integration, sacrificial temp repo)', () => {
     expect(res.locTotal).toBe(3);
   });
 
+  it('counts every email you name, each commit once', async () => {
+    const root = await makeTmpDir('vibe-emails-');
+    const r = join(root, 'proj');
+    await mkdir(r, { recursive: true });
+    const g = (...args: string[]) => execFileSync('git', ['-C', r, ...args]);
+    g('init');
+    g('config', 'user.name', 'Vibe Tester');
+    for (const [i, email] of ['old@test.local', '1+vibe@users.noreply.github.com', 'stranger@test.local'].entries()) {
+      g('config', 'user.email', email);
+      await writeFile(join(r, `f${i}.ts`), 'const x = 1;\n');
+      g('add', '-A');
+      g('commit', '-m', `c${i}`);
+    }
+    const base = { home: root, scanDirs: [root] };
+    const extra = await gitCollector.collect({
+      ...base, authorEmail: '1+vibe@users.noreply.github.com', authorEmails: ['old@test.local', 'OLD@test.local'],
+    });
+    expect(extra.commits).toBe(2);
+    expect(extra.locTotal).toBe(2);
+    const list = await gitCollector.collect({ ...base, authorEmail: 'old@test.local, stranger@test.local' });
+    expect(list.commits).toBe(2);
+  });
+
+  it('says so when it found repositories but none of the commits are yours', async () => {
+    const r = await gitCollector.collect({ home: scanRoot, scanDirs: [scanRoot], authorEmail: 'nobody@test.local' });
+    expect(r.commits).toBe(0);
+    expect(r.warnings?.join('\n')).toMatch(/none .* by nobody@test\.local.*--author-email/);
+  });
+
+  it('skips repositories that are test fixtures of another repository', async () => {
+    const outer = await makeTmpDir('vibe-fixtures-');
+    const paths = [outer, join(outer, 'test', 'fixtures', 'fake'), join(outer, 'testdata', 'fake')];
+    for (const p of paths) {
+      await mkdir(p, { recursive: true });
+      const g = (...args: string[]) => execFileSync('git', ['-C', p, ...args]);
+      g('init');
+      g('config', 'user.name', 'Vibe Tester');
+      g('config', 'user.email', 'vibe@test.local');
+      g('commit', '--allow-empty', '-m', 'init');
+    }
+    expect((await gitCollector.collect({ home: outer, scanDirs: [outer], authorEmail: 'vibe@test.local' })).projects).toBe(1);
+    // a plain folder that merely has the name is still searched
+    const plain = await makeTmpDir('vibe-plain-');
+    const p = join(plain, 'fixtures', 'real');
+    await mkdir(p, { recursive: true });
+    const g = (...args: string[]) => execFileSync('git', ['-C', p, ...args]);
+    g('init');
+    g('config', 'user.name', 'Vibe Tester');
+    g('config', 'user.email', 'vibe@test.local');
+    g('commit', '--allow-empty', '-m', 'init');
+    expect((await gitCollector.collect({ home: plain, scanDirs: [plain], authorEmail: 'vibe@test.local' })).projects).toBe(1);
+  });
+
   it('finds a repo nested inside another repo, and counts each once', async () => {
     // The workspace-root case: people version the folder that HOLDS their repos.
     // Stopping at the first .git collapsed every project into one.
