@@ -22,8 +22,8 @@ describe('parseGeminiSession', () => {
     const r = parseGeminiSession(sessionFile, new Set());
     // m2: input1000, output 100+50=150, cacheRead500 ; m3: input2000, output200
     expect(r.tokens).toEqual({ input: 3000, output: 350, cacheWrite: 0, cacheRead: 500 });
-    // cost: m2 flash (1000*.30+150*2.5+500*.075) + m3 pro (2000*1.25+200*10), /1e6
-    expect(r.costUsd).toBeCloseTo((300 + 375 + 37.5 + 2500 + 2000) / 1e6, 12);
+    // cost: m2 flash (1000*.50+150*3+500*.05) + m3 pro (2000*1.25+200*10), /1e6
+    expect(r.costUsd).toBeCloseTo((500 + 450 + 25 + 2500 + 2000) / 1e6, 12);
   });
   it('shares the seen-set so the same id across files is not double-counted', () => {
     const seen = new Set<string>();

@@ -18,7 +18,7 @@ export interface ModelPrice {
 // The Anthropic and OpenAI rows carry this date. The Gemini and open-weight rows were
 // last read on MARKET_PRICES_SNAPSHOT_DATE.
 export const PRICES_SNAPSHOT_DATE = '2026-12-31';
-export const MARKET_PRICES_SNAPSHOT_DATE = '2026-09-27';
+export const MARKET_PRICES_SNAPSHOT_DATE = '2026-12-31';
 
 export interface CostOptions {
   /** Portion of u.cacheWrite written with a 1-hour TTL (Claude Code:
@@ -82,24 +82,61 @@ export const PRICES: Record<string, ModelPrice> = {
   'gpt-5.6-luna':  { input: 0.2,  output: 1.2, cacheWrite: 0.25, cacheRead: 0.02 },
   'gpt-5.5':       { input: 5,    output: 30, cacheWrite: 5,     cacheRead: 0.5 },
   'gpt-5.3-codex': { input: 1.75, output: 14, cacheWrite: 1.75,  cacheRead: 0.175 },
+  // Google standard-tier list rates (ai.google.dev pricing, 2026-12-31). 3.6 and 3.8
+  // Flash double on 2027-01-01; the rows hold the rate from that day on. 3.5 and
+  // 3.7 Flash and 4 Argon are not on that page: catalog rate. 3.1 Pro costs more
+  // above 200,000 input tokens; we bill the short rate.
+  'gemini-4-carbon': { input: 4, output: 20, cacheWrite: 4, cacheRead: 0.2 },
+  'gemini-4-argon': { input: 4, output: 20, cacheWrite: 4, cacheRead: 0.2 },
+  'gemini-4-neon': { input: 3, output: 15, cacheWrite: 3, cacheRead: 0.15 },
+  'gemini-4-hydrogen': { input: 1.5, output: 7.5, cacheWrite: 1.5, cacheRead: 0.075 },
+  'gemini-helium': { input: 1.5, output: 7.5, cacheWrite: 1.5, cacheRead: 0.075 },
+  'gemini-3.8-flash': { input: 1.5, output: 7.5, cacheWrite: 1.5, cacheRead: 0.15 },
+  'gemini-3.7-flash': { input: 0.75, output: 3.75, cacheWrite: 0.75, cacheRead: 0.075 },
+  'gemini-3.6-flash': { input: 1.5, output: 7.5, cacheWrite: 1.5, cacheRead: 0.15 },
+  'gemini-3.5-flash': { input: 1.5, output: 9, cacheWrite: 1.5, cacheRead: 0.15 },
+  'gemini-3.5-flash-lite': { input: 0.3, output: 2.5, cacheWrite: 0.3, cacheRead: 0.03 },
+  'gemini-3.1-pro': { input: 2, output: 12, cacheWrite: 2, cacheRead: 0.2 },
+  'gemini-3-pro': { input: 2, output: 12, cacheWrite: 2, cacheRead: 0.2 }, // retired; same tier as 3.1 Pro
+  'gemini-3.1-flash-lite': { input: 0.25, output: 1.5, cacheWrite: 0.25, cacheRead: 0.025 },
+  'gemini-3-flash': { input: 0.5, output: 3, cacheWrite: 0.5, cacheRead: 0.05 },
+  'gemini-2.5-flash-lite': { input: 0.1, output: 0.4, cacheWrite: 0.1, cacheRead: 0.01 },
+  // Not listed by Google any more; last read on 2026-09-27.
   'gemini-2.5-pro': { input: 1.25, output: 10, cacheWrite: 1.25, cacheRead: 0.31 },
-  'gemini':         { input: 0.3,  output: 2.5, cacheWrite: 0.3, cacheRead: 0.075 },
-  // Open-weight / market models a self-hosted gateway (LiteLLM collector) is
-  // likely to route. List rates from the OpenRouter catalog, snapshotted with
-  // PRICES_SNAPSHOT_DATE. Where a provider bills cache writes as plain input
-  // (no separate write rate published), cacheWrite = input; where cache reads
-  // have no published discount, cacheRead = input.
-  'kimi-k3':         { input: 3,    output: 15,   cacheWrite: 3,    cacheRead: 0.3 },
-  'kimi-k2':         { input: 0.7,  output: 3.5,  cacheWrite: 0.7,  cacheRead: 0.15 },
-  'deepseek-v4-pro': { input: 0.44, output: 0.87, cacheWrite: 0.44, cacheRead: 0.004 },
-  'deepseek':        { input: 0.09, output: 0.18, cacheWrite: 0.09, cacheRead: 0.018 },
-  'glm-5.2':         { input: 0.69, output: 2.15, cacheWrite: 0.69, cacheRead: 0.13 },
-  'glm':             { input: 0.95, output: 2.55, cacheWrite: 0.95, cacheRead: 0.2 },
-  'qwen3.8-max':     { input: 2,    output: 6,    cacheWrite: 2.5,  cacheRead: 0.25 },
-  'qwen':            { input: 0.32, output: 1.28, cacheWrite: 0.4,  cacheRead: 0.064 },
-  'llama-4':         { input: 0.2,  output: 0.8,  cacheWrite: 0.2,  cacheRead: 0.2 },
-  'minimax-m3':      { input: 0.3,  output: 1.2,  cacheWrite: 0.3,  cacheRead: 0.06 },
-  'grok':            { input: 2,    output: 6,    cacheWrite: 2,    cacheRead: 0.3 },
+  'gemini': { input: 0.3, output: 2.5, cacheWrite: 0.3, cacheRead: 0.075 },
+  // Open-weight and market models a self-hosted gateway (LiteLLM collector) is likely
+  // to route: the rate of the model's OWN maker in the OpenRouter catalog. The
+  // catalog's headline number is a passing cheapest host (Kimi K3: 0.19 in, 15.9 out).
+  // Models their maker does not serve there (Llama, DeepSeek V4 Flash, GLM 4) use the
+  // headline. DeepSeek and MiniMax M3.1 Flash charge double at peak hours: base rate
+  // here. cacheWrite = input, and cacheRead = input, where none is published.
+  'kimi-k3': { input: 3, output: 15, cacheWrite: 3, cacheRead: 0.3 },
+  'kimi-k3.1-pro': { input: 2, output: 10, cacheWrite: 2, cacheRead: 0.2 },
+  'kimi-k3.2-flash': { input: 0.3, output: 1.2, cacheWrite: 0.3, cacheRead: 0.006 },
+  'kimi-k2': { input: 0.95, output: 4, cacheWrite: 0.95, cacheRead: 0.16 },
+  'kimi-k2.7-code': { input: 0.95, output: 4, cacheWrite: 0.95, cacheRead: 0.19 },
+  'deepseek-v4-pro': { input: 0.66, output: 1.98, cacheWrite: 0.66, cacheRead: 0.022 },
+  'deepseek-v4-flash': { input: 0.09, output: 0.18, cacheWrite: 0.09, cacheRead: 0.018 },
+  'deepseek': { input: 0.15, output: 0.6, cacheWrite: 0.15, cacheRead: 0.003 },
+  'glm': { input: 1.4, output: 4.4, cacheWrite: 1.4, cacheRead: 0.26 },
+  'glm-5.3-flash': { input: 0.15, output: 0.5, cacheWrite: 0.15, cacheRead: 0.03 },
+  'glm-5.3-flashx': { input: 0.37, output: 1.25, cacheWrite: 0.37, cacheRead: 0.075 },
+  'glm-4': { input: 0.4, output: 1.75, cacheWrite: 0.4, cacheRead: 0.08 },
+  'qwen4-max': { input: 1.5, output: 4.5, cacheWrite: 1.875, cacheRead: 0.075 },
+  'qwen4-35b': { input: 0.06, output: 0.36, cacheWrite: 0.075, cacheRead: 0.003 },
+  'qwen3.8-max': { input: 2, output: 6, cacheWrite: 2.5, cacheRead: 0.25 },
+  'qwen3.8-max-prime': { input: 4, output: 12, cacheWrite: 4, cacheRead: 0.5 },
+  'qwen3.8-flash': { input: 0.15, output: 0.47, cacheWrite: 0.2, cacheRead: 0.016 },
+  'qwen': { input: 0.32, output: 1.28, cacheWrite: 0.4, cacheRead: 0.064 },
+  'llama-4': { input: 0.35, output: 1, cacheWrite: 0.35, cacheRead: 0.17 },
+  'llama-4-scout': { input: 0.1, output: 0.3, cacheWrite: 0.1, cacheRead: 0.1 },
+  'minimax-m4': { input: 0.8, output: 3.1, cacheWrite: 0.8, cacheRead: 0.05 },
+  'minimax-m3.1-flash': { input: 0.075, output: 0.3, cacheWrite: 0.075, cacheRead: 0.0075 },
+  'minimax-m3': { input: 0.3, output: 1.2, cacheWrite: 0.3, cacheRead: 0.06 },
+  'grok': { input: 2, output: 6, cacheWrite: 2, cacheRead: 0.5 },
+  'grok-4.5': { input: 2, output: 6, cacheWrite: 2, cacheRead: 0.3 },
+  'grok-4.3': { input: 1.25, output: 2.5, cacheWrite: 1.25, cacheRead: 0.2 },
+  'grok-4.2': { input: 1.25, output: 2.5, cacheWrite: 1.25, cacheRead: 0.2 },
 };
 
 const FALLBACK = PRICES['claude-sonnet']!;

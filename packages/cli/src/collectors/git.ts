@@ -1,4 +1,4 @@
-import { readdir } from 'node:fs/promises';
+import { readdir, readFile, realpath } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { extname, join } from 'node:path';
@@ -79,7 +79,8 @@ async function findRepos(root: string, depth = 0, acc: string[] = [], insideRepo
   // repo (a workspace root that is itself versioned), and stopping at the first
   // .git silently collapsed all of them into one project. Descending is safe
   // because every figure comes from that repo's own `git log` — a nested repo has
-  // its own history, invisible to its parent, so nothing is counted twice.
+  // its own history, invisible to its parent. Two clones of one repo are both
+  // returned here; the collector counts their shared commits once.
   const isRepo = entries.some((e) => e.name === '.git' && e.isDirectory());
   if (isRepo) acc.push(root);
   const nested = insideRepo || isRepo;
@@ -163,9 +164,8 @@ async function authoredLoc(
   emails: string[],
   since?: Date,
   until?: Date,
-): Promise<AuthoredLoc> {
-  const byLang: Record<string, number> = {};
-  let generated = 0;
+): Promise<Map<string, AuthoredLoc>> {
+  const byCommit = new Map<string, AuthoredLoc>();
   const args = [
     '-C', repo, 'log',
     '--regexp-ignore-case',
@@ -173,29 +173,67 @@ async function authoredLoc(
     '--no-merges',
     '--numstat',
     '--diff-filter=ACMR',
-    '--pretty=format:',
+    '--pretty=format:commit %H',
   ];
   if (since) args.push(`--since=${since.toISOString()}`);
   if (until) args.push(`--until=${until.toISOString()}`);
 
   const { stdout } = await exec('git', args, { maxBuffer: 128 * 1024 * 1024 });
+  let cur: AuthoredLoc | undefined;
   for (const line of stdout.split('\n')) {
+    const head = /^commit ([0-9a-f]{40,64})$/.exec(line);
+    if (head) {
+      cur = { byLang: {}, generated: 0 };
+      byCommit.set(head[1]!, cur);
+      continue;
+    }
     // "<added>\t<deleted>\t<path>"; binaries report "-\t-\t<path>"
     const m = /^(\d+)\t(\d+)\t(.+)$/.exec(line.trim());
-    if (!m) continue;
+    if (!m || !cur) continue;
     const added = Number(m[1]);
     const path = m[3]!;
     if (isGenerated(path)) {
       // Counted separately, not silently dropped: a number you cannot see is a
       // number you cannot reduce.
-      generated += added;
+      cur.generated += added;
       continue;
     }
     const lang = classifyExt(path);
     if (!lang) continue;
-    byLang[lang] = (byLang[lang] ?? 0) + added;
+    cur.byLang[lang] = (cur.byLang[lang] ?? 0) + added;
   }
-  return { byLang, generated };
+  return byCommit;
+}
+
+/**
+ * The commits where a shallow clone was cut off; empty for a full clone. Their
+ * parents are missing, so git shows the whole tree as added by them.
+ */
+async function shallowCuts(repo: string): Promise<Set<string>> {
+  try {
+    return new Set((await readFile(join(repo, '.git', 'shallow'), 'utf8')).split('\n').map((l) => l.trim()).filter(Boolean));
+  } catch {
+    return new Set();
+  }
+}
+
+/** Overlapping --scan-dir roots reach one folder twice. */
+async function uniquePaths(paths: string[]): Promise<string[]> {
+  const byReal = new Map<string, string>();
+  for (const p of paths) {
+    const real = await realpath(p).catch(() => p);
+    if (!byReal.has(real)) byReal.set(real, p);
+  }
+  return [...byReal.values()];
+}
+
+/**
+ * What makes two folders the same project: the first commit of the main line.
+ * Clones share it. A monorepo that absorbed another repo keeps its own.
+ */
+async function rootCommit(repo: string): Promise<string> {
+  const { stdout } = await exec('git', ['-C', repo, 'rev-list', '--first-parent', '--max-parents=0', 'HEAD']);
+  return stdout.trim();
 }
 
 export const gitCollector: Collector = {
@@ -212,15 +250,20 @@ export const gitCollector: Collector = {
     const emails = await authorEmails(ctx);
     if (emails.length === 0) return { sources: ['git'], warnings: ['git: no user.email configured — skipping repo scan'] };
 
-    const repos: string[] = [];
-    for (const root of ctx.scanDirs) await findRepos(root, 0, repos);
+    const found: string[] = [];
+    for (const root of ctx.scanDirs) await findRepos(root, 0, found);
+    const repos = await uniquePaths(found);
+
+    // Collect per commit first and add up at the end: one commit counts once,
+    // however many copies of its repo are on the disk and in whatever order.
+    const lineByHash = new Map<string, string>();
+    const locByHash = new Map<string, AuthoredLoc>();
+    const mine: { repo: string; hashes: string[]; shallow: boolean; root: string }[] = [];
 
     let readable = 0;
-    let projects = 0, commits = 0, lateNightCommits = 0, historyRewrites = 0;
-    let featsShipped = 0, prsMerged = 0;
-    let locTotal = 0, maxRepoLoc = 0, locGenerated = 0;
+    let historyRewrites = 0;
+    let locTotal = 0, locGenerated = 0;
     const locByLang: Record<string, number> = {};
-    const allDates: string[] = [];
     const warnings: string[] = [];
 
     for (const repo of repos) {
@@ -232,36 +275,35 @@ export const gitCollector: Collector = {
           '--regexp-ignore-case',
           ...authorArgs(emails),
           '--date=format:%Y-%m-%d %H',
-          '--pretty=format:%ad%x09%s',
+          '--pretty=format:%H%x09%ad%x09%s',
         ];
         if (ctx.since) logArgs.push(`--since=${ctx.since.toISOString()}`);
         if (ctx.until) logArgs.push(`--until=${ctx.until.toISOString()}`);
         const { stdout } = await exec('git', logArgs, { maxBuffer: 64 * 1024 * 1024 });
-        const { dates, lateNight, feats, prs } = parseGitLog(stdout);
         readable++;
-        if (dates.length === 0) continue; // not our repo
+        if (stdout.trim() === '') continue; // not our repo
 
-        projects++;
-        commits += dates.length;
-        lateNightCommits += lateNight;
-        featsShipped += feats;
-        prsMerged += prs;
-        allDates.push(...dates);
+        const hashes: string[] = [];
+        for (const line of stdout.split('\n')) {
+          const tab = line.indexOf('\t');
+          if (tab === -1) continue;
+          const hash = line.slice(0, tab);
+          hashes.push(hash);
+          lineByHash.set(hash, line.slice(tab + 1));
+        }
+        const cuts = await shallowCuts(repo);
+        mine.push({ repo, hashes, shallow: cuts.size > 0, root: await rootCommit(repo).catch(() => repo) });
 
         try {
           const { stdout: reflog } = await exec('git', ['-C', repo, 'reflog', '--format=%gs'], { maxBuffer: 16 * 1024 * 1024 });
           historyRewrites += reflog.split('\n').filter((l) => /^(rebase|reset: moving)/.test(l)).length;
         } catch { /* fresh clone without reflog — fine */ }
 
-        const authored = await authoredLoc(repo, emails, ctx.since, ctx.until);
-        let repoLoc = 0;
-        for (const [lang, n] of Object.entries(authored.byLang)) {
-          locByLang[lang] = (locByLang[lang] ?? 0) + n;
-          repoLoc += n;
+        // Only now: a copy whose objects are damaged throws here, and a healthy
+        // copy of the same commit still supplies the lines.
+        for (const [hash, loc] of await authoredLoc(repo, emails, ctx.since, ctx.until)) {
+          if (!cuts.has(hash)) locByHash.set(hash, loc);
         }
-        locTotal += repoLoc;
-        locGenerated += authored.generated;
-        if (repoLoc > maxRepoLoc) maxRepoLoc = repoLoc;
       } catch (err) {
         // The basename alone is useless: several repos share one, and it hides
         // WHY. Say which path and what git actually said — this is local stderr,
@@ -272,6 +314,37 @@ export const gitCollector: Collector = {
         const why = stderr.split('\n')[0] || String((err as { code?: unknown }).code ?? 'git failed');
         warnings.push(`git: failed to scan ${repo} — ${why}`);
       }
+    }
+
+    const { dates: allDates, lateNight: lateNightCommits, feats: featsShipped, prs: prsMerged } =
+      parseGitLog([...lineByHash.values()].join('\n'));
+    const commits = allDates.length;
+
+    const sizeOf = (loc: AuthoredLoc | undefined): number =>
+      loc ? Object.values(loc.byLang).reduce((a, b) => a + b, 0) : 0;
+    for (const loc of locByHash.values()) {
+      for (const [lang, n] of Object.entries(loc.byLang)) locByLang[lang] = (locByLang[lang] ?? 0) + n;
+      locTotal += sizeOf(loc);
+      locGenerated += loc.generated;
+    }
+
+    // Full clones name their project by its first commit. A shallow clone cannot
+    // see that commit, so it joins the project it shares a commit with.
+    const byProject = new Map<string, Set<string>>();
+    mine.sort((a, b) => Number(a.shallow) - Number(b.shallow) || b.hashes.length - a.hashes.length);
+    for (const { hashes, shallow, root } of mine) {
+      const kin = shallow ? [...byProject].find(([, own]) => hashes.some((h) => own.has(h)))?.[0] : undefined;
+      const key = kin ?? root;
+      const own = byProject.get(key) ?? new Set<string>();
+      for (const h of hashes) own.add(h);
+      byProject.set(key, own);
+    }
+    const projects = byProject.size;
+    let maxRepoLoc = 0;
+    for (const own of byProject.values()) {
+      let size = 0;
+      for (const h of own) size += sizeOf(locByHash.get(h));
+      if (size > maxRepoLoc) maxRepoLoc = size;
     }
 
     if (readable > 0 && projects === 0 && !ctx.since) {

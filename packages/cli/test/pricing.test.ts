@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { priceFor, costForUsage, hasKnownPrice, isUnlistedClaude, PRICES_SNAPSHOT_DATE } from '../src/pricing.js';
+import { priceFor, costForUsage, hasKnownPrice, isUnlistedClaude, PRICES, PRICES_SNAPSHOT_DATE } from '../src/pricing.js';
 
 describe('priceFor', () => {
   it('matches model ids by longest prefix', () => {
@@ -65,11 +65,37 @@ describe('sonnet-5 launch pricing and provider-path normalization', () => {
   });
 });
 
+describe('market rows of 2026-12-31', () => {
+  it.each([
+    ['gemini-3-flash-preview', 0.5, 3],
+    ['gemini-3.1-pro-preview', 2, 12],
+    ['gemini-3-pro-preview', 2, 12],
+    ['gemini-3.5-flash-lite', 0.3, 2.5],
+    ['gemini-3.8-flash', 1.5, 7.5],
+    ['gemini-4-carbon', 4, 20],
+    ['moonshotai/kimi-k3', 3, 15],
+    ['moonshotai/kimi-k3.1-pro', 2, 10],
+    ['deepseek/deepseek-v4.1-flash-1214', 0.15, 0.6],
+    ['deepseek/deepseek-v4-pro-0813', 0.66, 1.98],
+    ['z-ai/glm-5.4', 1.4, 4.4],
+    ['z-ai/glm-5.3-flash', 0.15, 0.5],
+    ['z-ai/glm-4.7', 0.4, 1.75],
+    ['qwen/qwen3.8-max-0902', 2, 6],
+    ['x-ai/grok-4.7', 2, 6],
+    ['x-ai/grok-4.20', 1.25, 2.5],
+  ])('%s costs %d in and %d out', (model, input, output) => {
+    expect(priceFor(model)).toMatchObject({ input, output });
+  });
+
+  it('no row reads cache above its input rate', () => {
+    for (const [k, p] of Object.entries(PRICES)) expect(p.cacheRead, k).toBeLessThanOrEqual(p.input);
+  });
+});
+
 describe('gemini pricing', () => {
   it('prices the flash/default tier via the generic gemini prefix', () => {
-    // gemini-3-flash-preview → 'gemini' row: in 0.30, out 2.50, cacheRead 0.075
     const u = { input: 1000, output: 150, cacheWrite: 0, cacheRead: 500 };
-    expect(costForUsage('gemini-3-flash-preview', u)).toBeCloseTo((1000 * 0.3 + 150 * 2.5 + 500 * 0.075) / 1e6, 12);
+    expect(costForUsage('gemini-unknown', u)).toBeCloseTo((1000 * 0.3 + 150 * 2.5 + 500 * 0.075) / 1e6, 12);
   });
   it('prices gemini-2.5-pro via the longer, more specific prefix', () => {
     const u = { input: 2000, output: 200, cacheWrite: 0, cacheRead: 0 };

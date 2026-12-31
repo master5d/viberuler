@@ -176,7 +176,7 @@ describe('gitCollector (integration, sacrificial temp repo)', () => {
       g('init');
       g('config', 'user.name', 'Vibe Tester');
       g('config', 'user.email', 'vibe@test.local');
-      await writeFile(join(r, 'x.ts'), 'const x = 1;\n');
+      await writeFile(join(r, 'x.ts'), `const x = '${name}';\n`); // equal repos would get equal hashes
       g('add', '-A');
       // same calendar day in all three repos
       g('commit', '-m', 'init', '--date', '2026-06-01T12:00:00');

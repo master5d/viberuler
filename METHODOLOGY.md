@@ -13,7 +13,7 @@ Everything is read **locally**. The scanner never uploads raw data (see [PRIVACY
 | **Cline family** | `…/globalStorage/<ext-id>/tasks/<taskId>/ui_messages.json` for Cline (`saoudrizwan.claude-dev`, `cline.cline`), Roo Code (`rooveterinaryinc.roo-cline`), KiloCode (`kilocode.kilo-code`), across VS Code / Insiders / VSCodium and `~/.cline/data` | Token counts come from `say:"api_req_started"` messages (a JSON object encoded inside the `text` string). Cost uses Cline's own logged `cost` when present, else the sonnet-tier table. Tasks synced across installs are de-duplicated by task id. Override the search roots with `VIBERULER_CLINE_STORAGE`. Source: [`packages/cli/src/collectors/cline.ts`](packages/cli/src/collectors/cline.ts) |
 | **Gemini CLI** | `${GEMINI_DATA_DIR:-~/.gemini}/tmp/<project>/chats/**/*.jsonl` — assistant-message `tokens` objects | Session logs replay the full message array, so tokens are de-duplicated by message id. Buckets map input→input, output+thoughts+tool→output, cached→cache-read. Priced at API-equivalent Gemini rates (flash/2.5-pro). Antigravity's own `~/.gemini/antigravity-cli` tree is never read (its agentic transcripts carry no token counts); but because Antigravity reuses the `~/.gemini` home, when it is present these `tmp/chats` sessions are attributed to **Antigravity** rather than Gemini CLI. Source: [`packages/cli/src/collectors/gemini.ts`](packages/cli/src/collectors/gemini.ts) |
 | **Cursor** (estimated) | `state.vscdb` (SQLite) in Cursor's globalStorage — `cursorDiskKV` rows keyed `composerData:*`, input tokens at `promptTokenBreakdown` | **Input-side lower bound only**: output and cache tokens aren't stored locally, so Cursor contributes input tokens (priced API-equivalent at the sonnet tier) with an `estimated` warning. Override the search dir with `VIBERULER_CURSOR_STORAGE`; needs Node 22.5+ (`node:sqlite`). Source: [`packages/cli/src/collectors/cursor.ts`](packages/cli/src/collectors/cursor.ts) |
-| **git** | Repos discovered under `--scan-dir` (default: your home dir, depth ≤ 5, `node_modules`/`.venv`/`dist`-style dirs skipped) | **LoC = lines you added in your own commits** — `git log --author=<your email> --no-merges --numstat`, summed over files with a recognized code extension, minus [generated output](#loc-is-what-you-wrote). Merges are excluded so a merge commit cannot re-count the branch it absorbs. Your email is git `user.email`, plus every `--author-email` you add; a commit is counted once. Inside a repository, folders named `fixtures`, `__fixtures__`, `testdata` or `test-data` are not searched for more repositories. Commits/streaks come from the same log — only repos where **you** authored commits count, **aggregated across every repo** under the scan root(s). Ship outcomes too: `feats_shipped` = commits with a conventional `feat:` subject, `prs_merged` = merge commits + squash-merged PRs (`… (#123)`). `--since` now filters LoC as well, since LoC became a flow metric. Source: [`packages/cli/src/collectors/git.ts`](packages/cli/src/collectors/git.ts) |
+| **git** | Repos discovered under `--scan-dir` (default: your home dir, depth ≤ 5, `node_modules`/`.venv`/`dist`-style dirs skipped) | **LoC = lines you added in your own commits** — `git log --author=<your email> --no-merges --numstat`, summed over files with a recognized code extension, minus [generated output](#loc-is-what-you-wrote). Merges are excluded so a merge commit cannot re-count the branch it absorbs. Your email is git `user.email`, plus every `--author-email` you add. **A commit counts once, by its hash, however many copies of the repo are on the disk**; clones that share their first commit are one project, and so are two products cloned from one starter repo. The commit where a shallow clone was cut off adds no lines: git shows the whole tree there. A rebased copy has new hashes and still counts again. Inside a repository, folders named `fixtures`, `__fixtures__`, `testdata` or `test-data` are not searched for more repositories. Commits/streaks come from the same log — only repos where **you** authored commits count, **aggregated across every repo** under the scan root(s). Ship outcomes too: `feats_shipped` = commits with a conventional `feat:` subject, `prs_merged` = merge commits + squash-merged PRs (`… (#123)`). `--since` now filters LoC as well, since LoC became a flow metric. Source: [`packages/cli/src/collectors/git.ts`](packages/cli/src/collectors/git.ts) |
 | **GitHub** (opt-in) | Public repos of `--github <handle>` — star counts only | Opt-in network call. Paginated up to 5 pages (500 repos). Source: [`packages/cli/src/collectors/github.ts`](packages/cli/src/collectors/github.ts) |
 | **LiteLLM gateway** (opt-in) | Spend logs of your self-hosted gateway — tokens your *self-built* agents burned | Activates only when you set `LITELLM_SPEND_DB` (SQLite path, needs Node 22.5+) or `LITELLM_BASE_URL` + `LITELLM_API_KEY` (`GET /spend/logs`). Cost: logged `spend` when present, else the price table below for known model prefixes, else **$0 with a printed warning** — free-tier tokens are honestly free, and yes, that inflates your tok/$. Source: [`packages/cli/src/collectors/litellm.ts`](packages/cli/src/collectors/litellm.ts) |
 | **Agents roster** | Marker dirs/files in your home (`.claude/projects`, `.codex/sessions`, `.cursor`, `.gemini/antigravity-cli`, …) | Pure local `stat` probes → the `🤖 N agents in the stable` card line. Antigravity reuses the `~/.gemini` home, so when it is present it **supersedes** a leftover `Gemini CLI` marker. Your agent **names**, commit streak, and ship outcomes (features shipped / PRs merged) are part of the submit payload (they render on your certificate) — that's the only roster detail sent; no paths or per-agent data. Source: [`packages/cli/src/collectors/agents.ts`](packages/cli/src/collectors/agents.ts) |
@@ -22,7 +22,7 @@ Collectors are plugins behind a 2-method interface (`detect` / `collect`). Winds
 
 ## 2. Cost model
 
-Costs are computed from a **bundled static price table** (USD per million tokens), snapshotted **2026-12-31** for the Claude and OpenAI rows (`PRICES_SNAPSHOT_DATE`) and **2026-09-27** for the Gemini and open-weight rows (`MARKET_PRICES_SNAPSHOT_DATE`). Rows and their date are refreshed together. Historical usage is priced at the snapshot rates — we do not model per-date price history, so month-old tokens are valued at today's prices (same tradeoff as ccusage; keeps the scan dependency-free and offline). Source: [`packages/cli/src/pricing.ts`](packages/cli/src/pricing.ts).
+Costs are computed from a **bundled static price table** (USD per million tokens), snapshotted **2026-12-31** for the Claude and OpenAI rows (`PRICES_SNAPSHOT_DATE`) and **2026-12-31** for the Gemini and open-weight rows (`MARKET_PRICES_SNAPSHOT_DATE`). Rows and their date are refreshed together. Historical usage is priced at the snapshot rates — we do not model per-date price history, so month-old tokens are valued at today's prices (same tradeoff as ccusage; keeps the scan dependency-free and offline). Source: [`packages/cli/src/pricing.ts`](packages/cli/src/pricing.ts).
 
 | Model family (prefix match) | Input | Output | Cache write | Cache read |
 |---|---|---|---|---|
@@ -50,28 +50,64 @@ Costs are computed from a **bundled static price table** (USD per million tokens
 | `gpt-5.6-luna` | 0.20 | 1.20 | 0.25 | 0.02 |
 | `gpt-5.5` | 5 | 30 | = input | 0.50 |
 | `gpt-5.3-codex` | 1.75 | 14 | = input | 0.175 |
-| `gemini-2.5-pro` | 1.25 | 10 | 1.25 | 0.31 |
-| `gemini` (flash/default) | 0.30 | 2.50 | 0.30 | 0.075 |
-| `kimi-k3` | 3 | 15 | 3 | 0.30 |
-| `kimi-k2` | 0.70 | 3.50 | 0.70 | 0.15 |
-| `deepseek-v4-pro` | 0.44 | 0.87 | 0.44 | 0.004 |
-| `deepseek` (flash/default) | 0.09 | 0.18 | 0.09 | 0.018 |
-| `glm-5.2` / `glm` | 0.69 / 0.95 | 2.15 / 2.55 | = input | 0.13 / 0.20 |
-| `qwen3.8-max` / `qwen` | 2 / 0.32 | 6 / 1.28 | 2.50 / 0.40 | 0.25 / 0.064 |
-| `llama-4` | 0.20 | 0.80 | 0.20 | 0.20 |
-| `minimax-m3` | 0.30 | 1.20 | 0.30 | 0.06 |
-| `grok` | 2 | 6 | 2 | 0.30 |
+| `gemini-4-carbon` | 4.00 | 20.00 | = input | 0.20 |
+| `gemini-4-argon` | 4.00 | 20.00 | = input | 0.20 |
+| `gemini-4-neon` | 3.00 | 15.00 | = input | 0.15 |
+| `gemini-4-hydrogen` | 1.50 | 7.50 | = input | 0.075 |
+| `gemini-helium` | 1.50 | 7.50 | = input | 0.075 |
+| `gemini-3.8-flash` | 1.50 | 7.50 | = input | 0.15 |
+| `gemini-3.7-flash` | 0.75 | 3.75 | = input | 0.075 |
+| `gemini-3.6-flash` | 1.50 | 7.50 | = input | 0.15 |
+| `gemini-3.5-flash` | 1.50 | 9.00 | = input | 0.15 |
+| `gemini-3.5-flash-lite` | 0.30 | 2.50 | = input | 0.03 |
+| `gemini-3-pro` (retired, billed as 3.1 Pro) | 2.00 | 12.00 | = input | 0.20 |
+| `gemini-3.1-pro` | 2.00 | 12.00 | = input | 0.20 |
+| `gemini-3.1-flash-lite` | 0.25 | 1.50 | = input | 0.025 |
+| `gemini-3-flash` | 0.50 | 3.00 | = input | 0.05 |
+| `gemini-2.5-flash-lite` | 0.10 | 0.40 | = input | 0.01 |
+| `gemini-2.5-pro` | 1.25 | 10.00 | = input | 0.31 |
+| `gemini` | 0.30 | 2.50 | = input | 0.075 |
+| `kimi-k3` | 3.00 | 15.00 | = input | 0.30 |
+| `kimi-k3.1-pro` | 2.00 | 10.00 | = input | 0.20 |
+| `kimi-k3.2-flash` | 0.30 | 1.20 | = input | 0.006 |
+| `kimi-k2` | 0.95 | 4.00 | = input | 0.16 |
+| `kimi-k2.7-code` | 0.95 | 4.00 | = input | 0.19 |
+| `deepseek-v4-pro` | 0.66 | 1.98 | = input | 0.022 |
+| `deepseek-v4-flash` | 0.09 | 0.18 | = input | 0.018 |
+| `deepseek` | 0.15 | 0.60 | = input | 0.003 |
+| `glm` | 1.40 | 4.40 | = input | 0.26 |
+| `glm-5.3-flash` | 0.15 | 0.50 | = input | 0.03 |
+| `glm-5.3-flashx` | 0.37 | 1.25 | = input | 0.075 |
+| `glm-4` | 0.40 | 1.75 | = input | 0.08 |
+| `qwen4-max` | 1.50 | 4.50 | 1.875 | 0.075 |
+| `qwen4-35b` | 0.06 | 0.36 | 0.075 | 0.003 |
+| `qwen3.8-max` | 2.00 | 6.00 | 2.50 | 0.25 |
+| `qwen3.8-max-prime` | 4.00 | 12.00 | = input | 0.50 |
+| `qwen3.8-flash` | 0.15 | 0.47 | 0.20 | 0.016 |
+| `qwen` | 0.32 | 1.28 | 0.40 | 0.064 |
+| `llama-4` | 0.35 | 1.00 | = input | 0.17 |
+| `llama-4-scout` | 0.10 | 0.30 | = input | 0.10 |
+| `minimax-m4` | 0.80 | 3.10 | = input | 0.05 |
+| `minimax-m3.1-flash` | 0.075 | 0.30 | = input | 0.0075 |
+| `minimax-m3` | 0.30 | 1.20 | = input | 0.06 |
+| `grok` | 2.00 | 6.00 | = input | 0.50 |
+| `grok-4.5` | 2.00 | 6.00 | = input | 0.30 |
+| `grok-4.3` | 1.25 | 2.50 | = input | 0.20 |
+| `grok-4.2` | 1.25 | 2.50 | = input | 0.20 |
 
 The open-weight rows exist for the LiteLLM-gateway lane: a self-hosted rig routing
 Kimi/DeepSeek/GLM/Qwen used to count those tokens at $0 ("no known price"), which
-inflated tok/$. List rates are taken from the OpenRouter public catalog on the snapshot
-date; where a provider publishes no separate cache rate, reads and writes bill as plain
-input. Model ids are matched on their **last path segment**, so
+inflated tok/$. Each row is the rate of the **model's own maker** in the OpenRouter public
+catalog on the snapshot date, not the cheapest host of the day. Llama 4, DeepSeek V4 Flash and
+GLM 4 are not served there by their makers, so they use the catalog's headline rate. DeepSeek
+and MiniMax M3.1 Flash cost double at peak hours, and Grok above 200,000 input tokens; we bill the
+base rate. Where no separate cache rate is published, reads and writes bill as plain input. Model ids are matched on their **last path segment**, so
 `openrouter/moonshotai/kimi-k3` and `kimi-k3` price identically.
 
 - **Cache writes are tiered.** The Claude rows' cache-write column is the 5-minute (1.25× input) rate. When Claude Code logs carry the `usage.cache_creation` breakdown, the 1-hour portion is billed at **2× input** (`ephemeral_1h_input_tokens`). Legacy logs without the breakdown fall back to the 5-minute rate, which **undercounts** 1h-heavy sessions — a documented, conservative-for-your-wallet simplification.
 - Unknown Claude models are priced at the nearest older row of their family, or at the **sonnet** tier. Since 0.9.0 the scan **names a Claude 5 or later model that has no row of its own**, with its token count.
 - **Some models break the 0.1× cache-read rule** (Anthropic pricing page, 2026-12-31): Opus and Sonnet 5.5 and 5.6 read cache at 0.05× input, Fable and Mythos 5.1 and 5.2 at 0.025×. Cache reads are most of a heavy rig's tokens, so a generic row overstates these models several times over. Each has its own row.
+- **Gemini.** Rows are Google's standard-tier rates. Gemini 3.6 and 3.8 Flash double on 2027-01-01, and the table already holds the new rate, so late-2026 usage of these two is overstated. Gemini 3.5 and 3.7 Flash and 4 Argon are no longer on Google's page: catalog rate. The `gemini-2.5-pro` and `gemini` rows are older, last read on 2026-09-27. Gemini 3.1 Pro costs more above 200,000 input tokens; we bill the short rate.
 - **Long prompts.** Haiku 5.5 costs five times more when one request has over 100,000 input tokens, and we bill each request by its size. OpenAI also charges more above 272,000 input tokens. We read Codex sessions as running totals, so those requests are billed at the short rate: a known undercount. The same holds for a gateway database, which we sum per model.
 - Codex sessions are priced by the model their `turn_context` names. A model the table does not know is priced at `codex-default` (the gpt-5 rate), and the scan **names it in a warning** with its token count — it never silently falls to the sonnet tier. Gateway pool aliases (`codex-pool` and the like) land here: the table cannot know what a self-hosted pool routed to.
 - Claude rates reflect the **June-2026 Anthropic repricing**: Opus 4.5 and later cost 5/25 (Opus 4 and 4.1 stayed at 15/75), and the Fable/Mythos 5 tier bills at 2× Opus. Usage recorded before the repricing is still valued at these snapshot rates (see the snapshot policy above).
