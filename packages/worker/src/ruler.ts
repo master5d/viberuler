@@ -141,7 +141,8 @@ export function htmlResponse(html: string, cacheControl: string): Response {
     status: 200,
     headers: {
       'content-type': 'text/html; charset=utf-8',
-      'cache-control': cacheControl,
+      // no-transform: otherwise Cloudflare adds its analytics script, a third-party request.
+      'cache-control': `${cacheControl}, no-transform`,
       'content-security-policy': CSP,
     },
   });

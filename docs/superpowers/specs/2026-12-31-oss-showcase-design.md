@@ -46,6 +46,8 @@ Must not change: `/u/*`, `/og/*`, `/story/*`, `/card`, `/badge/*`, `/api/*`, the
 - No coder avatars on the home board. Why: they load from GitHub, and the page promises no third-party request.
 - The contact form stays, folded in the footer. Why: links to `#contact` and `/api/contact` already exist.
 - Fonts, pictures and `site.js` are Workers static assets. Why: no Worker run per file, and no inline script under CSP.
+- `no-transform` on `/` and `/2026`. Why: Cloudflare Web Analytics adds its own script to HTML, which breaks the promise
+  of no third-party request. Cost: these two pages no longer appear in Web Analytics; certificates still do.
 - Only the Claude and OpenAI prices were read again. The Gemini and open-weight rows keep 2026-09-27, and the code says so.
 
 ## Inventory, GitHub 2026-12-31

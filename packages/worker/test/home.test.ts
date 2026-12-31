@@ -51,6 +51,7 @@ describe('GET /', () => {
     expect(csp).toContain("default-src 'none'");
     expect(csp).toContain("script-src 'self'");
     expect(csp).toContain("frame-ancestors 'none'");
+    expect(res.headers.get('cache-control')).toContain('no-transform'); // stops the edge from injecting a script
     const html = await res.text();
     expect(html).not.toMatch(/(src|srcset)="https?:/);
     expect(html).not.toMatch(/url\(["']?https?:/);
