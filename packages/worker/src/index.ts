@@ -1,5 +1,6 @@
 import { handleFavicon } from './routes/favicon.js';
 import { handleHome } from './routes/home.js';
+import { handleYear } from './routes/year.js';
 import { handleSubmit } from './routes/submit.js';
 import { handleLeaderboard, handlePercentile } from './routes/leaderboard.js';
 import { handleShare } from './routes/share.js';
@@ -28,37 +29,47 @@ export function json(data: unknown, status = 200, headers: Record<string, string
   });
 }
 
+async function route(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const { pathname } = url;
+  try {
+    if (request.method === 'GET' && (pathname === '/' || pathname === '/leaderboard')) {
+      return await handleHome(request, env, url);
+    }
+    if (request.method === 'GET' && pathname === '/2026') return handleYear();
+    if (request.method === 'GET' && (pathname === '/favicon.svg' || pathname === '/favicon.ico')) {
+      return handleFavicon();
+    }
+    if (request.method === 'GET' && pathname === '/api/health') {
+      return json({ ok: true });
+    }
+    if (request.method === 'GET' && pathname === '/api/leaderboard') return await handleLeaderboard(request, env, url);
+    if (request.method === 'GET' && pathname === '/api/percentile') return await handlePercentile(request, env, url);
+    if (request.method === 'GET' && pathname === '/api/stats-badge') return await handleBadge(request, env);
+    if (request.method === 'POST' && pathname === '/api/submit') {
+      return await handleSubmit(request, env, url);
+    }
+    if (request.method === 'POST' && pathname === '/api/contact') {
+      return await handleContact(request, env);
+    }
+    if (request.method === 'GET' && pathname.startsWith('/u/')) return await handleShare(request, env, url);
+    if (request.method === 'GET' && pathname === '/card') return await handleCard(request, env, url);
+    if (request.method === 'GET' && pathname.startsWith('/og/')) return await handleOg(request, env, url);
+    if (request.method === 'GET' && pathname.startsWith('/story/')) return await handleStory(request, env, url);
+    return json({ error: 'not found' }, 404);
+  } catch (err) {
+    console.log(JSON.stringify({ level: 'error', msg: String(err), path: pathname }));
+    return json({ error: 'internal error' }, 500);
+  }
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
-    const url = new URL(request.url);
-    const { pathname } = url;
-    try {
-      if (request.method === 'GET' && (pathname === '/' || pathname === '/leaderboard')) {
-        return handleHome(request, env, url);
-      }
-      if (request.method === 'GET' && (pathname === '/favicon.svg' || pathname === '/favicon.ico')) {
-        return handleFavicon();
-      }
-      if (request.method === 'GET' && pathname === '/api/health') {
-        return json({ ok: true });
-      }
-      if (request.method === 'GET' && pathname === '/api/leaderboard') return handleLeaderboard(request, env, url);
-      if (request.method === 'GET' && pathname === '/api/percentile') return handlePercentile(request, env, url);
-      if (request.method === 'GET' && pathname === '/api/stats-badge') return handleBadge(request, env);
-      if (request.method === 'POST' && pathname === '/api/submit') {
-        return handleSubmit(request, env, url);
-      }
-      if (request.method === 'POST' && pathname === '/api/contact') {
-        return handleContact(request, env);
-      }
-      if (request.method === 'GET' && pathname.startsWith('/u/')) return handleShare(request, env, url);
-      if (request.method === 'GET' && pathname === '/card') return handleCard(request, env, url);
-      if (request.method === 'GET' && pathname.startsWith('/og/')) return handleOg(request, env, url);
-      if (request.method === 'GET' && pathname.startsWith('/story/')) return handleStory(request, env, url);
-      return json({ error: 'not found' }, 404);
-    } catch (err) {
-      console.log(JSON.stringify({ level: 'error', msg: String(err), path: pathname }));
-      return json({ error: 'internal error' }, 500);
-    }
+    const res = await route(request, env);
+    // Rebuilt, not mutated: headers of a cached or fetched response are read-only.
+    const headers = new Headers(res.headers);
+    headers.set('x-content-type-options', 'nosniff');
+    if (!headers.has('referrer-policy')) headers.set('referrer-policy', 'strict-origin-when-cross-origin');
+    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
   },
 } satisfies ExportedHandler<Env>;

@@ -7,15 +7,16 @@
 В NAUTILUS `BACKLOG.md` открытых строк о viberuler на 2026-12-16 нет. Пункты ниже собраны агентом из `README.md`
 (раздел «Roadmap»), `LAUNCH.md` и кода; каждый ждёт подтверждения владельцем.
 
-- [ ] **Витрина open source на viberuler.dev** [owner 2026-12-31 «новый концепт витрина для всех open source project в лабе»] —
-  спека, инвентаризация и аудит: `docs/superpowers/specs/2026-12-31-oss-showcase-design.md`. Ждёт `go`.
-- [ ] **Находки аудита 2, 3, 5–9** [owner 2026-12-31 «сделай аудит самого проекта viberuler»] — таблица в той же спеке;
-  2 и 3 закрыть до следующего `--submit`.
-- [ ] **CLI 0.9.0 в npm** — фикс нулевых коммитов при noreply-email уже в исходниках; публикация — passkey владельца.
+- [ ] **CLI 0.9.0 в npm, затем свежий `--submit`** — код готов: `--author-email`, цены 2026-12-31, фикс noreply-email.
+  Публикация — passkey владельца; submit — его же GitHub device flow.
+- [ ] **satori внутри `workers-og`** (аудит 5, moderate) — ждать релиза `workers-og` с satori ≥ 0.33.5 или заменить
+  пакет. npm override не помогает: копия satori вшита в сборку. [агент]
+- [ ] **Цены Gemini и open-weight** — строки от 2026-09-27; перечитать и сдвинуть `MARKET_PRICES_SNAPSHOT_DATE`. [агент]
+- [ ] **Один кодер на лидерборде при 2 268 загрузках** (аудит 4) — причина не доказана; проверить после 0.9.0. [агент]
 - [ ] **Коллекторы Windsurf и Aider** — открыты в «Roadmap» `README.md` (issues #3, #4, `good first issue`). [агент]
 - [ ] **Team leaderboards** — открыто в «Roadmap» `README.md`; сверить с позицией «mirror, not a performance review»
   (см. `docs/PRD.md` § 8) до начала работы. [агент]
-- [ ] **Шаг 9 запуска: Show HN / X / r/ClaudeAI / dev.to** — в `LAUNCH.md` отмечен ⚪ (черновики в `docs/launch/`).
+- [ ] **Шаг 9 запуска: X / r/ClaudeAI / dev.to** — Show HN вышел 2026-10-08, остальное нет (черновики в `docs/launch/`).
   Внешняя публикация от имени владельца — только его словом; текст поста — через Logos Foundry. [агент]
 - [ ] **dev-only high ×4 под `@cloudflare/vitest-pool-workers`** — `LAUNCH.md` § «Долги» (2026-09-27): закрыть бампом,
   когда pool-workers отпустит пин `wrangler`. [агент]

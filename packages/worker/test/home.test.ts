@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { env, exports } from 'cloudflare:workers';
 import { upsertUser, insertScore } from '../src/db.js';
-import { rankForVibe } from '../src/brand.js';
+import worker, { type Env } from '../src/index.js';
+import { PROJECTS } from '../src/data/projects.js';
 
 beforeEach(async () => {
   await env.DB.prepare('DELETE FROM scores').run();
@@ -16,82 +17,142 @@ async function seed(login: string, ghId: number, vibe: number, sus = false): Pro
   }, sus);
 }
 
+const get = (path: string): Promise<Response> => exports.default.fetch(`https://viberuler.dev${path}`);
+const page = async (path = '/'): Promise<string> => (await get(path)).text();
+
 describe('GET /', () => {
-  it('renders the Bureau letterhead landing with the top of the board and the CTA', async () => {
-    await seed('master5d', 1, 6065);
-    await seed('runnerup', 2, 3000);
-    const res = await exports.default.fetch('https://viberuler.dev/');
+  it('shows every project once in its section and once on the ruler', async () => {
+    const res = await get('/');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/html');
     const html = await res.text();
-    expect(html).toContain('THE INTERNATIONAL BUREAU OF VIBE MEASUREMENT');
-    expect(html).toContain('OFFICIAL STANDINGS');
-    expect(html).toContain('This measurement is scientifically meaningless. Notarized anyway.');
-    expect(html).toContain('Every certificate is GitHub-notarized (device-flow OAuth).');
-    expect(html).toContain('.paper');
-    expect(html).toContain('npx viberuler');
-    expect(html).toContain('@master5d');
-    expect(html).toContain('6,065');
-    expect(html).toContain('2 coders certified');
-    expect(html).toContain(rankForVibe(6065));
-    // #1 listed before #2
-    expect(html.indexOf('master5d')).toBeLessThan(html.indexOf('runnerup'));
-    // contact form: folded into a footer button, not sprawled across the page
-    expect(html).toContain('<summary>Contact the Bureau</summary>');
-    // <details> with no `open` attribute — collapsed on arrival
-    expect(html).toContain('<details class="contact" id="contact">');
-    expect(html).not.toContain('<details class="contact" id="contact" open>');
-    // …but the form itself is still really there, not lazy-loaded behind a fetch
-    expect(html).toContain('id="contact-form"');
-    expect(html).toContain('/api/contact');
-    expect(html).toContain('name="fax"'); // honeypot present
-    expect(html).toContain('mailto:hello@viberuler.dev'); // direct email fallback
-    // share links wired
-    expect(html).toContain('/u/master5d');
+    for (const p of PROJECTS) {
+      expect(html.split(`id="${p.id}"`), p.name).toHaveLength(2);
+      expect(html, p.name).toContain(`href="#${p.id}"`);
+      expect(html, p.name).toContain(`href="${p.url}"`);
+    }
+    expect(html).toContain(`These are the ${PROJECTS.length} projects`);
   });
 
-  it('keeps sus scores off the homepage board', async () => {
+  it('is a complete document: language, landmarks, one h1, share card', async () => {
+    const html = await page();
+    expect(html).toContain('<html lang="en">');
+    expect(html.match(/<main>/g)).toHaveLength(1);
+    expect(html.match(/<h1>/g)).toHaveLength(1);
+    expect(html).toContain('<link rel="canonical" href="https://viberuler.dev/">');
+    expect(html).toContain('property="og:image" content="https://viberuler.dev/img/og.png"');
+    expect(html).toContain('href="/favicon.svg?v=2"');
+    expect(html).not.toMatch(/undefined|NaN|\[object/);
+  });
+
+  it('loads nothing from another host and runs no inline script', async () => {
+    const res = await get('/');
+    const csp = res.headers.get('content-security-policy') ?? '';
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    const html = await res.text();
+    expect(html).not.toMatch(/(src|srcset)="https?:/);
+    expect(html).not.toMatch(/url\(["']?https?:/);
+    expect(html).not.toMatch(/ on[a-z]+="/);
+    expect(html.match(/<script/g)).toHaveLength(1);
+  });
+
+  it('ranks the board and links each coder to the certificate', async () => {
+    await seed('master5d', 1, 6065);
+    await seed('runnerup', 2, 3000);
+    const html = await page();
+    expect(html).toContain('6,065');
+    expect(html).toContain('500K');
+    expect(html).toContain('href="/u/master5d"');
+    expect(html.indexOf('@master5d')).toBeLessThan(html.indexOf('@runnerup'));
+    expect(html).toContain('2 coders are on it so far.');
+    expect(html).toContain('data-cmd="npx viberuler --submit"');
+  });
+
+  it('says the board has only its author, and only while that is true', async () => {
+    await seed('master5d', 1, 6065);
+    expect(await page()).toContain('the one who built it');
+    await seed('runnerup', 2, 3000);
+    expect(await page()).not.toContain('the one who built it');
+  });
+
+  it('keeps sus scores off the board', async () => {
     await seed('honest', 1, 2000);
     await seed('cheater', 2, 999999, true);
-    const html = await (await exports.default.fetch('https://viberuler.dev/')).text();
+    const html = await page();
     expect(html).toContain('@honest');
     expect(html).not.toContain('@cheater');
     expect(html).not.toContain('999,999');
   });
 
-  it('sells the CTA even on an empty board', async () => {
-    const html = await (await exports.default.fetch('https://viberuler.dev/')).text();
-    expect(html).toContain('npx viberuler');
-    expect(html).toContain('Be the first');
-    expect(html).toContain('THE INTERNATIONAL BUREAU OF VIBE MEASUREMENT');
+  it('invites the first coder on an empty board', async () => {
+    expect(await page()).toContain('Be the first');
   });
 
-  it('serves the brand favicon at /favicon.svg and /favicon.ico', async () => {
+  it('keeps the contact form, folded, with its honeypot and the direct address', async () => {
+    const html = await page();
+    expect(html).toContain('<details class="contact" id="contact">');
+    expect(html).toContain('id="contact-form"');
+    expect(html).toContain('name="fax"');
+    expect(html).toContain('mailto:hello@viberuler.dev');
+  });
+
+  it('serves /leaderboard as an alias', async () => {
+    const res = await get('/leaderboard');
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('id="board"');
+  });
+
+  it('hides the year report behind the end stop and nowhere else', async () => {
+    const html = await page();
+    expect(html.match(/href="\/2026"/g)).toHaveLength(1);
+    expect(html).toContain('class="stop" href="/2026"');
+  });
+});
+
+describe('GET /2026', () => {
+  it('reports the measured year', async () => {
+    const res = await get('/2026');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-security-policy')).toContain("default-src 'none'");
+    const html = await res.text();
+    for (const s of ['20,940', '43 repositories', '4,789', '228', '107 days', 'September 22', '353', 'December 17', '2.69M',
+      '6,728', '6,265', '60B+', '23.8B', '36.7B', '3,022 commits between midnight', '3 pm', 'Seven of the 13']) {
+      expect(html, s).toContain(s);
+    }
+    expect(html).not.toMatch(/undefined|NaN|\[object/);
+    expect(html).toContain('href="/"');
+  });
+});
+
+describe('every response', () => {
+  it.each(['/', '/2026', '/api/health', '/u/nobody', '/no-such-page'])('%s forbids content sniffing', async (path) => {
+    const res = await get(path);
+    await res.arrayBuffer();
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('referrer-policy')).toBeTruthy();
+  });
+
+  it('turns a failing handler into a JSON 500', async () => {
+    const broken = { ...env, DB: { prepare() { throw new Error('no database'); } } } as unknown as Env;
+    for (const path of ['/', '/u/someone', '/api/leaderboard']) {
+      const res = await worker.fetch!(new Request(`https://viberuler.dev${path}`) as never, broken);
+      expect(res.status, path).toBe(500);
+      expect(await res.json()).toEqual({ error: 'internal error' });
+    }
+  });
+
+  it('serves the brand favicon at both addresses', async () => {
     for (const path of ['/favicon.svg', '/favicon.ico']) {
-      const res = await exports.default.fetch(`https://viberuler.dev${path}`);
-      expect(res.status).toBe(200);
+      const res = await get(path);
       expect(res.headers.get('content-type')).toBe('image/svg+xml');
       expect(await res.text()).toContain('<svg');
     }
   });
 
-  it('links the favicon from home and share pages', async () => {
+  it('links the favicon from share pages', async () => {
     await seed('master5d', 1, 6065);
-    const home = await (await exports.default.fetch('https://viberuler.dev/')).text();
-    const share = await (await exports.default.fetch('https://viberuler.dev/u/master5d')).text();
-    expect(home).toContain('href="/favicon.svg?v=2"');
-    expect(share).toContain('href="/favicon.svg?v=2"');
-  });
-
-  it('serves /leaderboard as an alias', async () => {
-    const res = await exports.default.fetch('https://viberuler.dev/leaderboard');
-    expect(res.status).toBe(200);
-    expect(await res.text()).toContain('THE INTERNATIONAL BUREAU OF VIBE MEASUREMENT');
-  });
-
-  it('carries the GitHub-notarization trust line', async () => {
-    await seed('master5d', 1, 6065);
-    const html = await (await exports.default.fetch('https://viberuler.dev/')).text();
-    expect(html).toMatch(/GitHub-notarized/i);
+    expect(await page('/u/master5d')).toContain('href="/favicon.svg?v=2"');
   });
 });

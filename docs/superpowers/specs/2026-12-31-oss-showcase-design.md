@@ -1,7 +1,7 @@
 # viberuler.dev as the lab's open source showcase
 
-Status: DRAFT, waits for the owner's `go`. Source: owner, 2026-12-31, «новый концепт витрина для всех open source project в лабе».
-Design canvas (private): https://claude.ai/artifact/4ZFP1EmDMw6rtofRMRFFWL · Year data: `2026-12-31-lab-year.json`.
+Status: APPROVED, option A [owner 2026-12-31 «go на вариант A»]. Built the same day. Source: owner, 2026-12-31, «новый концепт витрина для всех open source project в лабе».
+Design canvas (private): https://claude.ai/artifact/4ZFP1EmDMw6rtofRMRFFWL · Year data: `packages/worker/src/data/year-2026.json`.
 
 ## Intent
 
@@ -40,13 +40,21 @@ JetBrains Mono for commands only. Fonts are self-hosted, so the page makes no th
 
 Must not change: `/u/*`, `/og/*`, `/story/*`, `/card`, `/badge/*`, `/api/*`, the payload, the VIBE formula.
 
+## Rulings made while building
+
+- No versions, stars or download counts on the page. Why: they go stale in silence. Cost if wrong: one field per project.
+- No coder avatars on the home board. Why: they load from GitHub, and the page promises no third-party request.
+- The contact form stays, folded in the footer. Why: links to `#contact` and `/api/contact` already exist.
+- Fonts, pictures and `site.js` are Workers static assets. Why: no Worker run per file, and no inline script under CSP.
+- Only the Claude and OpenAI prices were read again. The Gemini and open-weight rows keep 2026-09-27, and the code says so.
+
 ## Inventory, GitHub 2026-12-31
 
 29 public repositories: 20 own, 9 forks. 13 go on the page.
 
 | Project | Opened | Licence | Published | Before it goes on the page |
 |---|---|---|---|---|
-| claude-design-skills | 03-27 | **none** | GitHub, 47 stars | add a licence; it bundles others' skills, check their terms |
+| claude-design-skills | 03-27 | MIT since 12-31 | GitHub, 47 stars | done: licence, authors' notices, install path |
 | viberuler | 07-07 | MIT | npm 0.8.0 | set the GitHub homepage |
 | synergify-platform | 08-06 | MIT | source | write the GitHub description |
 | inspo | 10-02 | CC BY 4.0 | source | |
@@ -72,14 +80,15 @@ Baseline: 405 tests green, types clean, Lighthouse mobile accessibility 93, best
 
 | # | Level | Finding | State |
 |---|---|---|---|
-| 1 | High | With a GitHub noreply email (`id+login@...`) the CLI finds 0 commits and 0 lines: `+` was escaped into a regex operator. Reproduced on published 0.8.0 | Fixed in source, test added; not on npm yet |
-| 2 | High | Only one git email is counted. After an email change the older history disappears | Open |
-| 3 | High | Prices are of 2026-09-27. Seven Codex model names, 16.7B tokens on the lab rig, fall to a default rate. Newer Claude models (Opus 5.6, Fable 5.2) take a generic row with no warning | Open |
+| 1 | High | With a GitHub noreply email (`id+login@...`) the CLI finds 0 commits and 0 lines: `+` was escaped into a regex operator. Reproduced on published 0.8.0 | Fixed in source, test added; in 0.9.0 |
+| 2 | High | Only one git email is counted. After an email change the older history disappears | Fixed: `--author-email`, repeatable; a warning when no commit is yours |
+| 3 | High | Prices are of 2026-09-27. Seven Codex model names, 16.7B tokens on the lab rig, fall to a default rate. Newer Claude models (Opus 5.6, Fable 5.2) take a generic row with no warning | Fixed: rows read from both price pages on 2026-12-31; a Claude model without a row is named. `codex-pool` and `codex-floor` are gateway aliases and stay on the default rate, with a warning |
 | 4 | High | 2,268 downloads, one coder on the board. Finding 1 may be one reason; not proven | Open |
-| 5 | Medium | Two runtime-dependency advisories (moderate): satori SVG escaping, through `workers-og` | Open |
-| 6 | Medium | Home page has no `og:image`, `lang` or `<main>`; `/sitemap.xml` is 404; no CSP or `nosniff` | Open |
-| 7 | Medium | Git scan walks into test fixtures inside repositories and prints failures | Open |
-| 8 | Low | `PRIVACY.md` says ten fields, the payload has fourteen; `CONTRIBUTING.md` says 188 tests; `DESIGN.md` says there is no web interface; `BACKLOG.md` lists Show HN as not posted, it was on 2026-10-08 | Open |
-| 9 | Low | Dependabot PR #32 open since 2026-11-09 | Open |
+| 5 | Medium | Two runtime-dependency advisories (moderate): satori SVG escaping, through `workers-og` | Open, waits for `workers-og`: it carries its own copy of satori, so an npm override changes nothing in the deployed code. We serve the PNG, never the SVG. `ws` and `vitest` advisories are fixed |
+| 6 | Medium | Home page has no `og:image`, `lang` or `<main>`; `/sitemap.xml` is 404; no CSP or `nosniff` | Fixed. CSP on the two new pages, `nosniff` everywhere |
+| 7 | Medium | Git scan walks into test fixtures inside repositories and prints failures | Fixed |
+| 8 | Low | `PRIVACY.md` says ten fields, the payload has fourteen; `CONTRIBUTING.md` says 188 tests; `DESIGN.md` says there is no web interface; `BACKLOG.md` lists Show HN as not posted, it was on 2026-10-08 | Fixed |
+| 9 | Low | Dependabot PR #32 open since 2026-11-09 | Fixed: the PR had conflicts, the same bump went in by hand |
+| 10 | Medium | Errors in most route handlers skipped the JSON 500 answer: the promise was returned without `await` | Found while building, fixed |
 
 Do not run `--submit` before 2 and 3 are done: today's score on the lab rig was 2,961, the certified one is 7,274.

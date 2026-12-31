@@ -3,6 +3,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-07-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Fonts, pictures, site.js, robots.txt and sitemap.xml. A file here is served before the Worker runs.
+  "assets": { "directory": "./public" },
   "observability": { "enabled": true, "head_sampling_rate": 1 },
   "d1_databases": [
     {
