@@ -128,6 +128,7 @@ roadmap открыт и противоречит позиции «mirror, not a 
 | F27 | Скрытый отчёт года `/2026` за красным упором линейки; в меню и sitemap его нет | [код: `packages/worker/src/routes/year.ts`] |
 | F28 | `--author-email` (повторяемый) — коммиты под старыми адресами; адреса не покидают машину | [код: `packages/cli/src/collectors/git.ts`] |
 | F29 | После обычного скана в терминале — вопрос «Publish this on the public board?», Enter = да; `--no-submit`, `--json`, `--share`, `--since`, CI, нет терминала или данных → без вопроса и без отправки | [owner 2026-12-31; код: `packages/cli/src/ask.ts`, `cli.ts`] |
+| F30 | `audit`: расход по проектам (репозиторий папки сессии) и по видам работы (тип следующего коммита); суммы равны общему расходу, без ясного признака — «unattributed» с причиной; локально, без модели и сети | [owner 2026-12-31; спек: `docs/superpowers/specs/2026-12-31-audit-spend-design.md`; код: `packages/cli/src/spend.ts`, `commit-type.ts`, `project.ts`] |
 
 ## 5. Нефункциональные требования
 

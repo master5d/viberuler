@@ -33,7 +33,10 @@ function toLocalDateString(ts: number): string {
   return `${year}-${month}-${day}`;
 }
 
-export function createTimeAccumulator(gapMs: number): TimeAccumulator {
+export function createTimeAccumulator(
+  gapMs: number,
+  nameOf: (cwd: string | null) => string = extractProjectName,
+): TimeAccumulator {
   const daysMap = new Map<string, { wallMs: number; activeMs: number }>();
   const projectsMap = new Map<string, number>();
 
@@ -49,7 +52,7 @@ export function createTimeAccumulator(gapMs: number): TimeAccumulator {
       if (events.length === 0) return;
 
       const firstCwdEvent = events.find((ev) => ev.cwd !== null);
-      const projectName = extractProjectName(firstCwdEvent ? firstCwdEvent.cwd : null);
+      const projectName = nameOf(firstCwdEvent ? firstCwdEvent.cwd : null);
 
       const dayGroups = new Map<string, number[]>();
       for (const ev of events) {

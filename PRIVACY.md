@@ -13,13 +13,15 @@ Short version: **the scanner reads your machine so that nothing else has to.**
 
 `audit` is the most invasive thing this tool does: it reads your Claude Code
 transcripts (`~/.claude/projects/**/*.jsonl`) and your MCP config. Those files
-contain your actual conversations.
+contain your actual conversations. To name your projects it also looks for a `.git`
+marker in the folders those sessions ran in, on local disks only.
 
 It reads them **entirely locally**, prints aggregates, and sends **nothing** —
 `audit` makes zero network calls (`audit --market` downloads a public price list and sends nothing about you) and has no `--submit` path. Your tool names,
-session contents, and MCP setup are a fingerprint of how you work; none of it is
+project names, session contents, and MCP setup are a fingerprint of how you work; none of it is
 part of the submit payload and none of it ever will be. The audit exists to show
-*you* what your rig costs *you*.
+*you* what your rig costs *you*. Project names do appear on the card and in `--json`
+(names only, never paths): check them before you paste an audit somewhere.
 
 ## `--agent-home` widens what is *read*, never what is *sent*
 

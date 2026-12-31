@@ -160,6 +160,32 @@ That last one is the point. On the author's rig it found two MCP servers burning
 
 Measuring beats guessing, which is an awkward conclusion for a tool that scores you on vibes.
 
+### Spend by project and by kind of work
+
+What the money went into, from your own transcripts. No model reads them, nothing is sent:
+
+```
+SPEND BY PROJECT
+  api                  $412.30   58.9%
+  web                  $201.75   28.8%
+  +3 more               $85.95   12.3%
+
+SPEND BY KIND OF WORK (type of the next commit in the session)
+  feat                 $298.10   42.6%
+  fix                  $154.00   22.0%
+  docs                  $62.90    9.0%
+  unattributed         $185.00   26.4%
+    no commit in the session: $71.20
+    after the last commit: $58.80
+    commit without a type: $55.00
+```
+
+(Example figures.) A project is the git repository a session worked in; worktrees count
+towards their main repository. The kind comes from your [conventional commits](https://www.conventionalcommits.org):
+spend belongs to the commit it led up to. Spend without a clear sign stays *unattributed*,
+with the reason. Both tables add up to the total. How it is read:
+[METHODOLOGY](METHODOLOGY.md#rig-audit-audit).
+
 ### Context waste — sizes and levers, never a savings claim
 
 A crowded genre of tools promises to cut your tokens "by up to 90%". They're real

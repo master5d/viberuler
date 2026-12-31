@@ -5,6 +5,8 @@ import { costForUsage } from './pricing.js';
 import { attributeRootCauses, type RootCause, type WasteEvent } from './root-cause.js';
 import { createTimeAccumulator, type TimeReport } from './time-collect.js';
 import { resolveRoots } from './roots.js';
+import { createProjectResolver } from './project.js';
+import { createSpendLedger, type SpendLedger, type SpendReport } from './spend.js';
 import { totalTokens } from './merge.js';
 import type { MarketData } from './market.js';
 import { PROJECTS, walkJsonl } from './collectors/claude-code.js';
@@ -165,6 +167,8 @@ export interface AuditReport {
   dead: McpSurface[];
   warnings: string[];
   time?: TimeReport;
+  /** The same total spend, by project and by kind of work. */
+  spend?: SpendReport;
   waste?: WasteReport;
   compare?: WasteCompare;
   /** Populated only under `--why`: ranked structural root-cause attribution. */
@@ -197,6 +201,7 @@ interface Acc {
   coldSub: number[];
   ghosts: GhostStats;
   wasteEvents: WasteEvent[];
+  spend?: SpendLedger;
   skipped: number;
 }
 
@@ -297,6 +302,13 @@ export function parseAuditJsonl(content: string, acc: Acc, since?: Date, until?:
       acc.skipped++;
       continue;
     }
+    if (obj === null || typeof obj !== 'object') continue;
+    // Before the window filter: a commit made after the window still says what the work was.
+    try {
+      acc.spend?.observe(obj);
+    } catch {
+      // A label is a bonus: never lose the usage of a record over it.
+    }
     if (since && obj.timestamp && Date.parse(obj.timestamp) < since.getTime()) continue;
     if (until && obj.timestamp && Date.parse(obj.timestamp) >= until.getTime()) continue;
     matched = true;
@@ -336,7 +348,9 @@ export function parseAuditJsonl(content: string, acc: Acc, since?: Date, until?:
         }
         const model = msg.model ?? '';
         const cacheWrite1h = usage.cache_creation?.ephemeral_1h_input_tokens ?? 0;
-        acc.costUsd += costForUsage(model, u, { cacheWrite1h, singleRequest: true });
+        const cost = costForUsage(model, u, { cacheWrite1h, singleRequest: true });
+        acc.costUsd += cost;
+        acc.spend?.charge(obj, cost, inputSide + u.output);
         // Same price table, but every cached token re-priced as fresh input.
         acc.costNoCacheUsd += costForUsage(
           model,
@@ -521,7 +535,9 @@ function finishChain(a: ChainAcc): ChainStats {
 
 export async function runAudit(ctx: ScanContext, gapMs: number = 3 * 60 * 1000): Promise<AuditReport> {
   const acc = emptyAcc();
-  const timeAcc = createTimeAccumulator(gapMs);
+  const projectOf = createProjectResolver(ctx.home);
+  acc.spend = createSpendLedger(projectOf);
+  const timeAcc = createTimeAccumulator(gapMs, (cwd) => projectOf(cwd).name);
   const sinceMs = ctx.since?.getTime();
   const untilMs = ctx.until?.getTime();
   let sessions = 0;
@@ -606,6 +622,7 @@ export async function runAudit(ctx: ScanContext, gapMs: number = 3 * 60 * 1000):
     dead,
     warnings,
     ...(time ? { time } : {}),
+    spend: acc.spend.report(),
   };
 
   try {

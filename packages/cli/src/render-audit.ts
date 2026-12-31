@@ -4,8 +4,10 @@ import { railCard } from './render.js';
 import { fmtCompact, fmtInt, fmtUsd } from './format.js';
 import type { RootCause } from './root-cause.js';
 import { repriceMix } from './market.js';
+import type { SpendReport } from './spend.js';
 
 const TOP_TOOLS = 8;
+const TOP_PROJECTS = 8;
 
 export function renderRootCauses(rootCauses: RootCause[]): string {
   if (!rootCauses.length) return '';
@@ -41,6 +43,33 @@ function fmtSignedCompact(n: number): string {
   if (n > 0) return `+${fmtCompact(n)}`;
   if (n < 0) return `-${fmtCompact(Math.abs(n))}`;
   return '0';
+}
+
+/** Spend by project and by kind of work. Both lists add up to the total printed above them. */
+function spendRows(spend: SpendReport, c: ReturnType<typeof createColors>): string[] {
+  const total = spend.projects.reduce((s, p) => s + p.costUsd, 0);
+  if (total <= 0) return [];
+  const top = spend.projects.slice(0, TOP_PROJECTS);
+  const rest = spend.projects.slice(TOP_PROJECTS);
+  const projects = top.map((p) => ({ name: p.name, costUsd: p.costUsd }));
+  if (rest.length > 0) {
+    projects.push({ name: `+${rest.length} more`, costUsd: rest.reduce((s, p) => s + p.costUsd, 0) });
+  }
+  const reasons = Object.values(spend.unattributed).filter((r) => r.costUsd > 0);
+  const kinds = spend.kinds.filter((k) => k.costUsd > 0);
+  const width = Math.max(...[...projects, ...kinds].map((r) => r.name.length), 'unattributed'.length);
+  const line = (name: string, usd: number): string =>
+    `  ${name.padEnd(width)}  ${fmtUsd(usd).padStart(12)}  ${`${((100 * usd) / total).toFixed(1)}%`.padStart(6)}`;
+
+  const rows = [c.bold('SPEND BY PROJECT'), ...projects.map((p) => line(p.name, p.costUsd)), ''];
+  rows.push(c.bold('SPEND BY KIND OF WORK') + c.dim(' (type of the next commit in the session)'));
+  rows.push(...kinds.map((k) => line(k.name, k.costUsd)));
+  if (reasons.length > 0) {
+    rows.push(line('unattributed', reasons.reduce((s, r) => s + r.costUsd, 0)));
+    for (const r of reasons) rows.push(c.dim(`    ${r.name}: ${fmtUsd(r.costUsd)}`));
+  }
+  rows.push('');
+  return rows;
 }
 
 export function renderAudit(r: AuditReport, opts: { colors: boolean; version: string }): string {
@@ -153,6 +182,8 @@ export function renderAudit(r: AuditReport, opts: { colors: boolean; version: st
     }
     rows.push('');
   }
+
+  if (r.spend) rows.push(...spendRows(r.spend, c));
 
   if (r.waste && r.waste.classes && r.waste.classes.length > 0) {
     rows.push(c.bold('CONTEXT WASTE'));

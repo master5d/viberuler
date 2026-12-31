@@ -87,7 +87,8 @@ Commands:
   payload              print the exact JSON that --submit WOULD send (nothing is sent)
   wrapped              monthly recap card — needs --month YYYY-MM (Claude Code + git)
   audit                audit your rig: cache economy, context amplification,
-                       and MCP tools that are loaded but never called (dead weight)
+                       and MCP tools that are loaded but never called (dead weight),
+                       spend by project and by kind of work
                        (add --why for root-cause attribution)
 
 Options:
