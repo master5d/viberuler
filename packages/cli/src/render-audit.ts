@@ -1,4 +1,4 @@
-import { createColors } from 'picocolors';
+import { palette } from './style.js';
 import type { AuditReport } from './audit.js';
 import { railCard } from './render.js';
 import { fmtCompact, fmtInt, fmtUsd } from './format.js';
@@ -46,7 +46,7 @@ function fmtSignedCompact(n: number): string {
 }
 
 /** Spend by project and by kind of work. Both lists add up to the total printed above them. */
-function spendRows(spend: SpendReport, c: ReturnType<typeof createColors>): string[] {
+function spendRows(spend: SpendReport, c: ReturnType<typeof palette>): string[] {
   const total = spend.projects.reduce((s, p) => s + p.costUsd, 0);
   if (total <= 0) return [];
   const top = spend.projects.slice(0, TOP_PROJECTS);
@@ -73,7 +73,7 @@ function spendRows(spend: SpendReport, c: ReturnType<typeof createColors>): stri
 }
 
 export function renderAudit(r: AuditReport, opts: { colors: boolean; version: string }): string {
-  const c = createColors(opts.colors);
+  const c = palette(opts.colors);
   const rows: string[] = [];
 
   rows.push(c.bold(c.magenta(`VIBERULER v${opts.version} — RIG AUDIT`)));

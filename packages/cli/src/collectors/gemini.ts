@@ -60,7 +60,7 @@ function geminiDir(ctx: ScanContext): string {
 }
 
 // Antigravity is a Gemini CLI fork that reuses the ~/.gemini home (chats still
-// land in tmp/*/chats). When its dir is present the usage belongs to Antigravity,
+// may land in tmp/*/chats; its own conversations are read by antigravity.ts). When its dir is present the usage belongs to Antigravity,
 // so we attribute the collected sessions to it rather than a removed Gemini CLI.
 async function ownerLabel(ctx: ScanContext): Promise<string> {
   for (const p of [join(geminiDir(ctx), 'antigravity-cli'), join(ctx.home, '.antigravity')]) {

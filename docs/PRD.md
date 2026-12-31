@@ -100,7 +100,7 @@ roadmap открыт и противоречит позиции «mirror, not a 
 | # | Требование | Статус |
 |---|---|---|
 | F1 | `npx viberuler` — скан домашнего каталога (или `--scan-dir`, повторяемый), карточка в терминале; скан локальный, затем вопрос F29 | [код: `packages/cli/src/cli.ts`, `render.ts`] |
-| F2 | Коллекторы: Claude Code (дедуп `message.id + requestId`), Codex, Cursor (оценка снизу), Gemini CLI, Cline / Roo Code / KiloCode, git, GitHub (опц.), LiteLLM-гейтвей (опц.) | [код: `packages/cli/src/collectors/`; док: `CONTRIBUTING.md`] |
+| F2 | Коллекторы: Claude Code (дедуп `message.id + requestId`), Codex, Cursor (оценка снизу), Gemini CLI, Antigravity CLI (`gen_metadata`), Cline / Roo Code / KiloCode, git, GitHub (опц.), LiteLLM-гейтвей (опц.) | [код: `packages/cli/src/collectors/`; док: `CONTRIBUTING.md`] |
 | F3 | Реестр агентов «в конюшне» по маркерным каталогам | [код: `packages/cli/src/collectors/agents.ts`] |
 | F4 | Модель цены: снимок прайс-таблицы на релиз, тарифы записи кэша, цена по модели для Codex; cached ⊂ input у Codex | [код: `packages/cli/src/pricing.ts`; док: `METHODOLOGY.md` §2; спек: v0.3-epic S1] |
 | F5 | LoC = добавленные строки в своих коммитах без сгенерированного; «machine noise» показывается отдельно, не в счёте | [док: `METHODOLOGY.md` §3; код: `packages/cli/src/collectors/git.ts`] |

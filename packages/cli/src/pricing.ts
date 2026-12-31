@@ -90,6 +90,7 @@ export const PRICES: Record<string, ModelPrice> = {
   'gemini-4-argon': { input: 4, output: 20, cacheWrite: 4, cacheRead: 0.2 },
   'gemini-4-neon': { input: 3, output: 15, cacheWrite: 3, cacheRead: 0.15 },
   'gemini-4-hydrogen': { input: 1.5, output: 7.5, cacheWrite: 1.5, cacheRead: 0.075 },
+  'gemini-4-helium': { input: 1.5, output: 7.5, cacheWrite: 1.5, cacheRead: 0.075 }, // Antigravity's name for it
   'gemini-helium': { input: 1.5, output: 7.5, cacheWrite: 1.5, cacheRead: 0.075 },
   'gemini-3.8-flash': { input: 1.5, output: 7.5, cacheWrite: 1.5, cacheRead: 0.15 },
   'gemini-3.7-flash': { input: 0.75, output: 3.75, cacheWrite: 0.75, cacheRead: 0.075 },
@@ -163,6 +164,11 @@ function bestPrefixMatch(model: string): ModelPrice | undefined {
     }
   }
   return best;
+}
+
+/** True for a Gemini model the table does not list: only the cheap generic row matches it. */
+export function isGenericGemini(model: string): boolean {
+  return bestPrefixMatch(model) === PRICES.gemini;
 }
 
 /** True when the table actually knows this model (no sonnet fallback involved). */

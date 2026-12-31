@@ -1,4 +1,4 @@
-import { createColors } from 'picocolors';
+import { palette } from './style.js';
 import type { ScoreReport } from './score.js';
 import { totalTokens } from './merge.js';
 import { fmtCompact, fmtInt, fmtUsd } from './format.js';
@@ -22,7 +22,7 @@ export function renderWrapped(
   month: string,
   opts: { colors: boolean; version: string },
 ): string {
-  const c = createColors(opts.colors);
+  const c = palette(opts.colors);
   const s = report.stats;
   const tokens = totalTokens(s.tokens);
   const lines: string[] = [];

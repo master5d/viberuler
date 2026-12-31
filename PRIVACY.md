@@ -84,7 +84,7 @@ Identity comes from GitHub device-flow OAuth: we store your GitHub login, numeri
 ## How to verify, not trust
 
 1. `npx viberuler payload` — prints the JSON that publishing *would* send. Nothing is sent.
-2. Before the question, the CLI prints that same JSON under the banner **"This is EVERYTHING that leaves your machine"**. No request is made before your yes (or `--submit --yes`). After it, two numbers are recalculated against the live board, `vibe_score` and `breakdown.efficiency`, and printed before sending.
+2. Before the question, the CLI prints every one of those fields and values (as a card in a color terminal, as that same JSON elsewhere) under the banner **"This is EVERYTHING that leaves your machine"**. No request is made before your yes (or `--submit --yes`). After it, two numbers are recalculated against the live board, `vibe_score` and `breakdown.efficiency`, and printed before sending.
 3. Read the two files that do all the talking: [`packages/cli/src/payload.ts`](packages/cli/src/payload.ts) and [`packages/cli/src/submit.ts`](packages/cli/src/submit.ts). The whole backend is open source in [`packages/worker`](packages/worker).
 
 ## The only network paths

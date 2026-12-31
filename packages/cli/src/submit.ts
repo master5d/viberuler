@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { SubmitPayload } from './payload.js';
 import { fmtCompact, fmtUsd } from './format.js';
+import { palette } from './style.js';
 
 export const DEFAULT_API = 'https://viberuler.dev';
 export const DEFAULT_CLIENT_ID = 'Ov23li4ZfCaG86O8UGR3';
@@ -49,6 +50,7 @@ export async function clearCachedToken(home?: string): Promise<void> {
 export interface SubmitDeps {
   fetchImpl?: typeof fetch;
   out: (s: string) => void;
+  colors?: boolean;
   pollIntervalMs?: number;
 }
 
@@ -68,8 +70,9 @@ export async function githubDeviceFlow(clientId: string, deps: SubmitDeps): Prom
   };
 
   deps.out('');
-  deps.out(`  Open ${code.verification_uri} and enter code: ${code.user_code}`);
-  deps.out('  Waiting for authorization...');
+  const c = palette(deps.colors ?? false);
+  deps.out(`🔑 Open ${c.bold(c.cyan(code.verification_uri))} and enter code: ${c.bold(c.warm(code.user_code))}`);
+  deps.out(c.dim('   Waiting for authorization...'));
 
   let interval = deps.pollIntervalMs ?? Math.max(1, code.interval ?? 5) * 1000;
   for (;;) {

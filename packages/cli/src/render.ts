@@ -1,4 +1,4 @@
-import { createColors } from 'picocolors';
+import { ESC, GREEN, RESET, VIOLET, palette, supportsTruecolor, wrapRow } from './style.js';
 import type { ScoreReport } from './score.js';
 import type { TimeReport } from './time-collect.js';
 import type { CodexLimits, LimitWindow } from './types.js';
@@ -17,16 +17,10 @@ function fmtDuration(ms: number): string {
 }
 
 const BAR_CELLS = 16;
-const ESC = '';
 const ANSI_RE = new RegExp(`${ESC}\\[[0-9;]*m`, 'g');
 export function stripAnsi(s: string): string {
   return s.replace(ANSI_RE, '');
 }
-
-const VIOLET: [number, number, number] = [179, 136, 255];
-const GREEN: [number, number, number] = [105, 240, 174];
-const RESET = `${ESC}[0m`;
-const supportsTruecolor = /truecolor|24bit/i.test(process.env.COLORTERM ?? '');
 
 function code(a: [number, number, number], b: [number, number, number], t: number): string {
   const r = Math.round(a[0] + (b[0] - a[0]) * t);
@@ -37,14 +31,14 @@ function code(a: [number, number, number], b: [number, number, number], t: numbe
 
 // violet→green gradient across the characters; null when the terminal can't do
 // 24-bit color (caller falls back to a flat color).
-function gradient(text: string, colors: boolean): string | null {
+export function gradient(text: string, colors: boolean): string | null {
   if (!colors || !supportsTruecolor) return null;
   const chars = [...text];
   const n = chars.length;
   return chars.map((ch, i) => code(VIOLET, GREEN, n <= 1 ? 0 : i / (n - 1)) + ch).join('') + RESET;
 }
 
-function bar(vibe: number, colors: boolean, c: ReturnType<typeof createColors>): string {
+export function bar(vibe: number, colors: boolean, c: ReturnType<typeof palette>): string {
   const filled = Math.max(0, Math.min(BAR_CELLS, Math.round((vibe / 8000) * BAR_CELLS)));
   const empty = BAR_CELLS - filled;
   if (colors && supportsTruecolor) {
@@ -57,7 +51,7 @@ function bar(vibe: number, colors: boolean, c: ReturnType<typeof createColors>):
 
 // Distinct color per agent for the token-distribution strip: truecolor RGBs
 // with a picocolors named-color fallback (paired index-for-index).
-const AGENT_COLORS: Array<{ rgb: [number, number, number]; name: keyof ReturnType<typeof createColors> }> = [
+const AGENT_COLORS: Array<{ rgb: [number, number, number]; name: keyof ReturnType<typeof palette> }> = [
   { rgb: [179, 136, 255], name: 'magenta' }, // violet
   { rgb: [105, 240, 174], name: 'green' },
   { rgb: [255, 213, 79], name: 'yellow' }, // amber
@@ -70,7 +64,7 @@ function paint(
   text: string,
   idx: number,
   colors: boolean,
-  c: ReturnType<typeof createColors>,
+  c: ReturnType<typeof palette>,
 ): string {
   if (!colors) return text;
   const col = AGENT_COLORS[idx % AGENT_COLORS.length]!;
@@ -85,7 +79,7 @@ function tokenStrip(
   tokensByAgent: Record<string, number>,
   costByAgent: Record<string, number>,
   colors: boolean,
-  c: ReturnType<typeof createColors>,
+  c: ReturnType<typeof palette>,
 ): string[] {
   const entries = Object.entries(tokensByAgent)
     .filter(([, n]) => n > 0)
@@ -161,7 +155,7 @@ export function renderCard(
   report: ScoreReport,
   opts: { colors: boolean; version: string; timeReport?: TimeReport; now?: Date },
 ): string {
-  const c = createColors(opts.colors);
+  const c = palette(opts.colors);
   const s = report.stats;
   const tokens = totalTokens(s.tokens);
   const isNpc = report.rank === 'NPC (no vibes detected)';
@@ -257,10 +251,12 @@ export function renderCard(
 /**
  * Wraps rows in the Bureau's left gradient rail with rounded caps. There is no
  * right border on purpose: emoji cell-width varies by terminal/font, so any
- * closed frame eventually misaligns. Shared by every card the CLI prints.
+ * closed frame eventually misaligns. Rows wider than the terminal are wrapped here,
+ * because the terminal's own wrap would run through the rail. Shared by every card the CLI prints.
  */
-export function railCard(rows: string[], colors: boolean): string {
-  const c = createColors(colors);
+export function railCard(rows: string[], colors: boolean, width = process.stdout.columns): string {
+  const c = palette(colors);
+  if (width) rows = rows.flatMap((r) => wrapRow(r, Math.max(20, width - 2)));
   const total = rows.length + 2;
   const rail = (i: number, ch: string): string => {
     if (!colors) return ch;

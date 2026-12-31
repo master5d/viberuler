@@ -8,6 +8,7 @@ import { claudeCodeCollector } from './collectors/claude-code.js';
 import { codexCollector } from './collectors/codex.js';
 import { clineCollector } from './collectors/cline.js';
 import { geminiCollector } from './collectors/gemini.js';
+import { antigravityCollector } from './collectors/antigravity.js';
 import { cursorCollector } from './collectors/cursor.js';
 import { litellmCollector } from './collectors/litellm.js';
 import { agentsCollector } from './collectors/agents.js';
@@ -16,7 +17,8 @@ import { githubCollector } from './collectors/github.js';
 import { computeScore } from './score.js';
 import { renderCard } from './render.js';
 import { renderWrapped } from './wrapped.js';
-import { createColors } from 'picocolors';
+import { palette } from './style.js';
+import { renderPayloadCard, renderPublished } from './render-publish.js';
 import { runAudit, runAuditCompare } from './audit.js';
 import { loadMarketRates } from './market.js';
 import { renderAudit } from './render-audit.js';
@@ -38,7 +40,7 @@ import { parseHomeList, isInsideGitRepo } from './roots.js';
 import { shareCardUrl, type ShareCardData } from './share-card.js';
 import { collectTime, type TimeReport } from './time-collect.js';
 
-const COLLECTORS: Collector[] = [claudeCodeCollector, codexCollector, clineCollector, geminiCollector, cursorCollector, litellmCollector, agentsCollector, gitCollector, githubCollector];
+const COLLECTORS: Collector[] = [claudeCodeCollector, codexCollector, clineCollector, geminiCollector, antigravityCollector, cursorCollector, litellmCollector, agentsCollector, gitCollector, githubCollector];
 
 /**
  * Colour by TTY, but honour the two env conventions everyone else honours:
@@ -173,6 +175,7 @@ const SOURCE_LABELS: Record<string, string> = {
   cursor: 'Cursor',
   cline: 'Cline',
   gemini: 'Gemini CLI',
+  antigravity: 'Antigravity',
   litellm: 'LiteLLM gateway',
 };
 
@@ -362,13 +365,23 @@ export async function main(
 
   const askToPublish = async (): Promise<boolean> => {
     out('');
-    out('This is EVERYTHING that leaves your machine, and only if you say yes:');
-    out(JSON.stringify(buildPayload(report, version()), null, 2));
-    out('vibe_score and breakdown.efficiency are recalculated against the live board before sending.');
-    out(`Scanned: ${ctx.scanDirs.join(', ')}. If you are already on the board, this replaces your entry.`);
+    const payload = buildPayload(report, version());
+    const banner = 'This is EVERYTHING that leaves your machine, and only if you say yes';
+    if (colors) {
+      out(renderPayloadCard(payload, { colors, title: banner }));
+    } else {
+      out(`${banner}:`);
+      out(JSON.stringify(payload, null, 2));
+    }
+    const c = palette(colors);
+    if (colors) out(c.dim('The exact JSON: viberuler payload, with the same options.'));
+    out(c.dim('vibe_score and breakdown.efficiency are recalculated against the live board before sending.'));
+    out(c.dim(`Scanned: ${ctx.scanDirs.join(', ')}. If you are already on the board, this replaces your entry.`));
     out('');
     return isYes(
-      await ask(`Publish this on the public board at ${host}, under your GitHub name? Enter = yes, n = no [Y/n] `),
+      await ask(
+        `${palette(colors).bold(`Publish this on the public board at ${host}, under your GitHub name?`)} Enter = yes, n = no [Y/n] `,
+      ),
     );
   };
 
@@ -377,7 +390,7 @@ export async function main(
     const payload = buildPayload(report, version());
     out('');
     if (alreadyShown) {
-      out(`Sending the fields above with vibe_score ${payload.vibe_score} and breakdown.efficiency ${payload.breakdown.efficiency}.`);
+      out(palette(colors).dim(`Sending the fields above with vibe_score ${payload.vibe_score} and breakdown.efficiency ${payload.breakdown.efficiency}.`));
     } else {
       out('This is EVERYTHING that leaves your machine:');
       out(JSON.stringify(payload, null, 2));
@@ -392,12 +405,12 @@ export async function main(
         result = await submitScore(apiBase, token, payload, deps.fetchImpl);
         if (!result.ok && (result.status === 401 || result.status === 403)) {
           await clearCachedToken(home);
-          token = await githubDeviceFlow(clientId, { fetchImpl: deps.fetchImpl, out });
+          token = await githubDeviceFlow(clientId, { fetchImpl: deps.fetchImpl, out, colors });
           await saveCachedToken(token, home);
           result = await submitScore(apiBase, token, payload, deps.fetchImpl);
         }
       } else {
-        token = await githubDeviceFlow(clientId, { fetchImpl: deps.fetchImpl, out });
+        token = await githubDeviceFlow(clientId, { fetchImpl: deps.fetchImpl, out, colors });
         await saveCachedToken(token, home);
         result = await submitScore(apiBase, token, payload, deps.fetchImpl);
       }
@@ -406,17 +419,18 @@ export async function main(
         process.stderr.write(`submit failed (${result.status}): ${result.error ?? 'unknown'}\n`);
         return 1;
       }
+      const url = result.url ?? apiBase;
+      const links = shareLinks(url, payload);
       out('');
-      out(`  LIVE: ${result.url}${result.rank ? `  ·  GLOBAL RANK #${result.rank}` : ''}${result.sus ? '  (under review)' : ''}`);
-      const links = shareLinks(result.url ?? apiBase, payload);
-      out('');
-      out('  Flex it:');
-      out(`    X:        ${links.x}`);
-      out(`    LinkedIn: ${links.linkedin}`);
-      out(`    Facebook: ${links.facebook}`);
-      out(`    Bluesky:  ${links.bluesky}`);
-      out('');
-      out(`  📲 Stories: open ${result.url} on your phone → "Share to Stories" (Instagram · WhatsApp · Facebook)`);
+      out(
+        renderPublished(
+          {
+            url, rank: result.rank, sus: result.sus, vibe: payload.vibe_score, title: report.rank,
+            links: { X: links.x, LinkedIn: links.linkedin, Facebook: links.facebook, Bluesky: links.bluesky },
+          },
+          { colors },
+        ),
+      );
       return 0;
     } catch (err) {
       process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
@@ -483,7 +497,7 @@ export async function main(
     out(`  📲 Stories: open ${cardUrl} on your phone → "Share to Stories" (Instagram · WhatsApp · Facebook)`);
   }
 
-  const c = createColors(colors);
+  const c = palette(colors);
   const formattedScanDirs = ctx.scanDirs.map((d) => (/\s/.test(d) ? `"${d}"` : d)).join(' ');
   out('');
   out(c.dim('share:  viberuler --share'));

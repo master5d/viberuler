@@ -267,6 +267,7 @@ Fable 5 · ⚡3982 Context Goblin · 481.5K tok/$
 - [x] Codex collector
 - [x] Cursor collector (input-side lower bound, estimated)
 - [x] Gemini CLI collector
+- [x] Antigravity CLI collector
 - [x] Cline / Roo Code / KiloCode collectors (one parser, three forks)
 - [x] Multi-agent rigs — repeatable `--agent-home`, plus `CODEX_HOME` / `CLAUDE_CONFIG_DIR`
 - [ ] **[Windsurf](https://github.com/master5d/viberuler/issues/3)** / **[Aider](https://github.com/master5d/viberuler/issues/4)** collectors — `good first issue`
