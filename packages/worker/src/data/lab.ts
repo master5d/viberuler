@@ -2,6 +2,15 @@
 // author. Change a number only when the lab's registry changes.
 export const AUTHOR_URL = 'https://mamaev.coach/';
 
+/** The same person on both sites, for search engines. */
+export const AUTHOR_LD = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: 'Alexander Mamaev',
+  url: AUTHOR_URL,
+  sameAs: ['https://viberuler.dev/', 'https://github.com/master5d'],
+};
+
 export const LAB = Object.freeze({
   since: 'December 2022',
   hypotheses: { judged: 37, kept: 8 },

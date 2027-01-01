@@ -53,6 +53,8 @@ describe('GET /', () => {
     expect(lab.match(/<i class="kept">/g)).toHaveLength(LAB.hypotheses.kept);
     for (const r of LAB.rules) expect(lab).toContain(r.title);
     expect(html).toContain('<a href="#lab">Lab</a>');
+    const ld = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1]!);
+    expect(ld).toMatchObject({ '@type': 'Person', url: 'https://mamaev.coach/' });
     expect(html.match(/<a rel="me" href="https:\/\/mamaev\.coach\/">/g)).toHaveLength(2);
   });
 
@@ -67,7 +69,7 @@ describe('GET /', () => {
     expect(html).not.toMatch(/(src|srcset)="https?:/);
     expect(html).not.toMatch(/url\(["']?https?:/);
     expect(html).not.toMatch(/ on[a-z]+="/);
-    expect(html.match(/<script/g)).toHaveLength(1);
+    expect(html.match(/<script(?! type="application\/ld\+json")/g)).toHaveLength(1);
   });
 
   it('ranks the board and links each coder to the certificate', async () => {

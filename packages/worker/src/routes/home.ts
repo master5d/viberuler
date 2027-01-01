@@ -2,7 +2,7 @@ import type { Env } from '../index.js';
 import { leaderboard, totals, type BoardRow } from '../db.js';
 import { PROJECTS, type App, type ShelfItem, type Tool } from '../data/projects.js';
 import { countWord, escapeHtml, fmtCompact, fmtInt } from '../format.js';
-import { AUTHOR_URL, LAB } from '../data/lab.js';
+import { AUTHOR_LD, AUTHOR_URL, LAB } from '../data/lab.js';
 import { TOKENS, YEAR, htmlResponse, pageHtml, rulerHtml } from '../ruler.js';
 
 const OWNER = 'master5d';
@@ -131,7 +131,8 @@ function labHtml(): string {
 <div class="verdicts" role="img" aria-label="${judged} hypotheses judged, ${kept} survived">${ticks}</div>
 <p class="judged"><b>${judged} trading hypotheses judged, ${kept} survived.</b><span>The pass mark is written before the data arrives. These are verdicts, not returns.</span></p>
 <div class="rules">${LAB.rules.map((x) => `<div><h3>${escapeHtml(x.title)}</h3><p>${escapeHtml(x.text)}</p></div>`).join('')}</div>
-<p class="by">Built by Alexander Mamaev, who also drives, coaches, teaches and collects: <a rel="me" href="${AUTHOR_URL}">mamaev.coach</a></p></div></section>`;
+<p class="by">Built by Alexander Mamaev, who also drives, coaches, teaches and collects: <a rel="me" href="${AUTHOR_URL}">mamaev.coach</a></p></div></section>
+<script type="application/ld+json">${JSON.stringify(AUTHOR_LD)}</script>`;
 }
 
 const CONTACT = `<details class="contact" id="contact"><summary>Write to us</summary>
