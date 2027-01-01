@@ -2,7 +2,7 @@
 // display:flex, sizes in px, and there are no classes.
 import { ImageResponse } from 'workers-og';
 import { RANK_TABLE } from './brand.js';
-import { escapeHtml, fmtInt } from './format.js';
+import { fmtInt } from './format.js';
 import { TOKENS } from './ruler.js';
 import { scaleFor } from './scale.js';
 // wrangler Data rule (wrangler.jsonc "rules") imports .ttf as ArrayBuffer.
@@ -25,6 +25,9 @@ export const box = (style: string, inner = ''): string => `<div style="display:f
 const abs = (left: number, top: number, w: number, h: number, bg: string): string =>
   box(`position:absolute;left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${w}px;height:${h}px;background:${bg}`);
 
+/** Submitted text for an image. satori prints entities as they are, so markup characters go. */
+export const plain = (s: string): string => s.replace(/[<>&"]/g, '');
+
 /** The largest size up to `max` at which one line of `chars` fits `width`. */
 export const fit = (chars: number, width: number, max: number): number =>
   Math.min(max, Math.floor(width / (chars * 0.5)));
@@ -33,12 +36,12 @@ export const headline = (lines: string[], width: number, max: number): string =>
   box(
     'flex-direction:column',
     lines
-      .map((l) => box(`font-family:Display;font-size:${fit(l.length, width, max)}px;line-height:0.98`, escapeHtml(l)))
+      .map((l) => box(`font-family:Display;font-size:${fit(l.length, width, max)}px;line-height:0.98`, plain(l)))
       .join(''),
   );
 
 export const command = (size: number): string =>
-  box(`font-family:'JetBrains Mono';font-size:${size}px;background:${TOKENS.ink};color:${TOKENS.yellow};padding:12px 22px`, 'npx viberuler');
+  box(`font-family:'JetBrains Mono';font-size:${size}px;background:${TOKENS.ink};color:${TOKENS.yellow};padding:12px 22px;flex-shrink:0`, 'npx viberuler');
 
 /** A horizontal ruler. Without a score it carries no red stop. */
 export function rulerRow(score: number | null, width: number): string {

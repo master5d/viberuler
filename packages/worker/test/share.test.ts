@@ -63,6 +63,19 @@ describe('GET /u/:login', () => {
     expect(html).toContain('<dt>Polyglot</dt><dd>five languages or more</dd>');
   });
 
+  it('rounds once: the number shown and the rank agree', async () => {
+    await add(2, 'edge', { vibe_score: 7999.6, breakdown: {} });
+    const html = await page('edge');
+    expect(html).toContain('measures 8,000');
+    expect(html).toContain('Certified Singularity Adjacent');
+  });
+
+  it('finds a login in any letter case, as GitHub does', async () => {
+    const res = await get('MASTER5D');
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('@master5d');
+  });
+
   it('never shows the cost in dollars', async () => {
     expect(await page('master5d')).not.toMatch(/12,302|12302/);
   });

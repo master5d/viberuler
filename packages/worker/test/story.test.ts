@@ -42,6 +42,15 @@ describe('storyHtml', () => {
     }
   });
 
+  it('keeps every label on the ruler when small parts pile up at the top', () => {
+    const b = { volume: 6400, leverage: 1000, efficiency: 400, breadth: 300, streak: 199, achievements: 200 };
+    const html = storyHtml(row({ vibe_score: 8499, breakdown: JSON.stringify(b) }));
+    const tops = [...html.matchAll(/left:290px;top:(-?[\d.]+)px/g)].map((m) => Number(m[1]));
+    expect(tops).toHaveLength(6);
+    expect(Math.min(...tops)).toBeGreaterThanOrEqual(0);
+    tops.slice(1).forEach((t, i) => expect(tops[i]! - t).toBeGreaterThanOrEqual(77.9));
+  });
+
   it('shows plain facts when the breakdown is missing', () => {
     const html = storyHtml(row({ breakdown: '{}' }));
     expect(html).toContain('2,805,937 lines of code');

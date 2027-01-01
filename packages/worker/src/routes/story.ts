@@ -32,19 +32,23 @@ function column(row: ScoreRow | null): string {
   if (row) {
     const parts = partsOf(row);
     let at = 0;
-    let labelTop = H + LABEL_GAP;
+    const labels: number[] = [];
     for (const p of parts) {
       const top = y(at + p.points);
       const h = (p.points / max) * H;
       out += abs(RULER + 20, top + 3, `width:90px;height:${Math.max(3, h - 3).toFixed(1)}px;background:${TOKENS.ink}`);
       // Short parts would print their labels on top of each other: push them up.
-      labelTop = Math.min(top + h / 2 - 34, labelTop - LABEL_GAP);
-      out += abs(
-        RULER + 140, labelTop, 'align-items:center;height:68px',
-        box('font-family:Display;font-size:56px;margin-right:18px', fmtInt(p.points)) + box('font-size:33px', p.text),
-      );
+      labels.push(Math.min(top + h / 2 - 34, (labels.at(-1) ?? Infinity) - LABEL_GAP));
       at += p.points;
     }
+    // And back down if the pile left the ruler.
+    for (let i = labels.length - 1, floor = 0; i >= 0; i--, floor += LABEL_GAP) labels[i] = Math.max(labels[i]!, floor);
+    parts.forEach((p, i) => {
+      out += abs(
+        RULER + 140, labels[i]!, 'align-items:center;height:68px',
+        box('font-family:Display;font-size:56px;margin-right:18px', fmtInt(p.points)) + box('font-size:33px', p.text),
+      );
+    });
     if (parts.length === 0) {
       const facts = [`${fmtInt(row.loc)} lines of code`, `${fmtCompact(row.tokens)} tokens`, `${fmtInt(row.projects)} projects`];
       facts.forEach((f, i) => { out += abs(RULER + 140, H / 2 + i * LABEL_GAP, 'font-size:40px', f); });

@@ -134,6 +134,14 @@ describe('cardHtml', () => {
   });
 });
 
+describe('agent names on the card', () => {
+  it('lose markup characters instead of printing entities', () => {
+    const html = cardHtml({ v: '1', s: 1, tpu: null, tpl: null, loc: 0, streak: 0, agents: ['a&b <c> "q"'] });
+    expect(html).toContain('ab c q');
+    expect(html).not.toMatch(/&amp;|&lt;|&quot;/);
+  });
+});
+
 describe('sanitizeLabel', () => {
   it('removes bidi override characters (U+202E)', () => {
     expect(sanitizeLabel('\u202EBadLabel')).toBe('BadLabel');

@@ -129,7 +129,8 @@ export async function latestForLogin(
     .prepare(
       `SELECT u.gh_login, u.avatar_url, s.vibe_score, s.loc, s.tokens, s.projects, s.tok_per_usd, s.tok_per_loc, s.streak_days, s.feats_shipped, s.prs_merged, s.agents, s.achievements, s.breakdown, s.submitted_at, s.sus
        FROM scores s JOIN users u ON u.id = s.user_id
-       WHERE u.gh_login = ? AND s.id = (SELECT MAX(id) FROM scores WHERE user_id = u.id)`,
+       WHERE u.gh_login = ? COLLATE NOCASE AND s.id = (SELECT MAX(id) FROM scores WHERE user_id = u.id)
+       ORDER BY s.id DESC LIMIT 1`,
     )
     .bind(login)
     .first<
@@ -137,7 +138,8 @@ export async function latestForLogin(
     >();
   if (!row) return null;
   const rank = row.sus ? 0 : await rankFor(db, row.vibe_score);
-  return { ...row, rank };
+  // One rounding for everything shown: 7,999.6 must not read 8,000 and carry the rank below it.
+  return { ...row, vibe_score: Math.round(row.vibe_score), rank };
 }
 
 /**

@@ -241,7 +241,7 @@ export function renderCard(
     for (const r of strip) rows.push(r);
   }
 
-  // Bureau sign-off boilerplate — same string the web certificate closes with.
+  // Bureau sign-off boilerplate.
   rows.push('');
   rows.push(c.dim('— The Bureau · calibrated to ±0.001 vibes'));
 

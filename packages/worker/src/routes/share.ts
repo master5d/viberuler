@@ -5,7 +5,7 @@ import { countWord, escapeHtml, fmtCompact, fmtInt } from '../format.js';
 import type { Env } from '../index.js';
 import { imageVersion } from '../raster.js';
 import { TOKENS, htmlResponse, pageHtml } from '../ruler.js';
-import { parseStrings, partsOf, scaleFor, type Part, type Scale, type ScoreRow } from '../scale.js';
+import { achievementsOf, parseStrings, partsOf, scaleFor, type Part, type Scale, type ScoreRow } from '../scale.js';
 
 const CSS = `
 .hero{padding-block:36px 64px}
@@ -165,7 +165,7 @@ function factsHtml(row: ScoreRow, hasParts: boolean): string {
 }
 
 function achievementsHtml(row: ScoreRow): string {
-  const won = [...new Set(parseStrings(row.achievements))].flatMap((id) => (Object.hasOwn(ACHIEVEMENTS, id) ? [ACHIEVEMENTS[id]!] : []));
+  const won = achievementsOf(row).map((id) => ACHIEVEMENTS[id]!);
   if (won.length === 0) return '';
   return `<div class="won"><h2>${countWord(won.length)} achievement${won.length === 1 ? '' : 's'}</h2><dl>${won.map(([t, rule]) => fact(t, rule)).join('')}</dl></div>`;
 }

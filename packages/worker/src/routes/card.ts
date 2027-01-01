@@ -1,6 +1,6 @@
-import { escapeHtml, fmtInt } from '../format.js';
+import { fmtInt } from '../format.js';
 import type { Env } from '../index.js';
-import { box, command, headline, pngResponse, rulerRow, sheet } from '../raster.js';
+import { box, command, headline, plain, pngResponse, rulerRow, sheet } from '../raster.js';
 import { TOKENS } from '../ruler.js';
 import { shareCardSchema, SANITY_CAPS, type ShareCardPayload } from '../validation.js';
 
@@ -34,7 +34,7 @@ export function cardHtml(data: ShareCardPayload): string {
       rulerRow(data.s, 1058) +
       box(
         'justify-content:space-between;align-items:flex-end',
-        box('flex-direction:column', line(facts.slice(0, 2)) + line(facts.slice(2)) + line(agents.length ? [agents.map(escapeHtml).join(', ')] : [])) +
+        box('flex-direction:column;width:830px;overflow:hidden;white-space:nowrap', line(facts.slice(0, 2)) + line(facts.slice(2)) + line(agents.length ? [agents.map(plain).join(', ')] : [])) +
           command(24),
       ),
   );

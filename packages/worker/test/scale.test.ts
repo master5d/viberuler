@@ -33,6 +33,13 @@ describe('partsOf', () => {
       expect(partsOf(row({ breakdown }))).toEqual([]);
     }
   });
+  it('does not label points for an efficiency that was not sent', () => {
+    expect(partsOf(row({ tok_per_usd: null }))).toEqual([]);
+  });
+  it('counts an achievement once, and only a known one', () => {
+    const achievements = JSON.stringify(['polyglot', 'polyglot', 'nope']);
+    expect(partsOf(row({ achievements })).at(-1)!.text).toBe('1 achievement');
+  });
   it('leaves out a part with no points and counts one thing in the singular', () => {
     const b = { volume: 100, leverage: 100, efficiency: 0, breadth: 312, streak: 1, achievements: 0 };
     const texts = partsOf(row({ vibe_score: 513, breakdown: JSON.stringify(b), projects: 1, streak_days: 1 })).map((p) => p.text);
