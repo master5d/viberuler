@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { env, exports } from 'cloudflare:workers';
 import { upsertUser, insertScore } from '../src/db.js';
 import { storyHtml } from '../src/routes/story.js';
+import { row } from './helpers.js';
 
 beforeEach(async () => {
   await env.DB.prepare('DELETE FROM scores').run();
@@ -34,33 +35,22 @@ describe('GET /story/:login.png', () => {
 });
 
 describe('storyHtml', () => {
-  it('composes the Wrapped-style bands, score, rank and certification for a clean row', () => {
-    const html = storyHtml({
-      gh_login: 'master5d', vibe_score: 4123, rank: 12, sus: 0,
-      loc: 19979, tokens: 10_900_000_000, projects: 47, tok_per_usd: 450300, streak_days: 125,
-    });
-    expect(html).toContain('CERTIFICATE OF VIBE MEASUREMENT');
-    expect(html).toContain('@master5d');
-    expect(html).toContain('10.9B'); // compact tokens
-    expect(html).toContain('tokens burned');
-    expect(html).toContain('450.3K'); // compact tok/$
-    expect(html).toContain('19,979');
-    expect(html).toContain('47');
-    expect(html).toContain('125');
-    expect(html).toContain('4,123');
-    expect(html).toContain('GLOBAL RANK #12');
-    expect(html).toContain('The Bureau certifies: CONTEXT GOBLIN');
-    expect(html).toContain('npx viberuler');
+  it('stacks the parts of the score with their points', () => {
+    const html = storyHtml(row());
+    for (const s of ['@master5d', 'measures 7,772', 'number 4 on the board', '3,448', '2,805,937 lines of code', '38.4B tokens', '450', 'npx viberuler']) {
+      expect(html).toContain(s);
+    }
   });
 
-  it('hides score/stats and shows UNDER REVIEW for a sus row', () => {
-    const html = storyHtml({
-      gh_login: 'sussy', vibe_score: 9999, rank: 0, sus: 1,
-      loc: 88888, tokens: 5_000_000_000, projects: 9, tok_per_usd: 500, streak_days: 77,
-    });
-    expect(html).toContain('UNDER REVIEW');
-    expect(html).not.toContain('9,999');
-    expect(html).not.toContain('tokens burned');
-    expect(html).not.toContain('GLOBAL RANK');
+  it('shows plain facts when the breakdown is missing', () => {
+    const html = storyHtml(row({ breakdown: '{}' }));
+    expect(html).toContain('2,805,937 lines of code');
+    expect(html).not.toContain('3,448');
+  });
+
+  it('hides every number of a row under review', () => {
+    const html = storyHtml(row({ sus: 1, vibe_score: 9999 }));
+    expect(html).toContain('is under review');
+    expect(html).not.toMatch(/9,999|3,448|lines of code|on the board/);
   });
 });

@@ -42,7 +42,7 @@
 |---|---|---|
 | Разработчик, который пишет код с AI-агентами (Claude Code, Codex, Cursor, Gemini CLI, Cline-семейство) | [док: `README.md`; код: `packages/cli/src/collectors/`] | узнать свой расход и tok/$; получить карточку для скриншота; месячный Wrapped; встроить счёт в statusline |
 | Тот же разработчик как владелец «рига» (настроек агента) | [док: `README.md` «Rig audit»] | `audit`: кэш, усиление контекста, холодный контекст, мёртвые MCP-серверы, классы потерь контекста, сравнение окон до/после |
-| Участник публичного лидерборда | [док: `README.md` «The leaderboard»; код: `packages/worker/src/routes/`] | «да» после скана или `--submit`, GitHub device flow → сертификат `/u/<login>`, ранг, перцентиль, шаринг (X, LinkedIn, Facebook, Bluesky, Stories) |
+| Участник публичного лидерборда | [док: `README.md` «The leaderboard»; код: `packages/worker/src/routes/`] | «да» после скана или `--submit`, GitHub device flow → профиль `/u/<login>`, ранг, перцентиль, шаринг (X, LinkedIn, Facebook, Bluesky, Stories) |
 | Зритель чужой карточки | [спек: design «Virality loop»] | увидеть карточку, скопировать `npx viberuler`, запустить — замыкание вирусной петли |
 | Посетитель витрины | [owner 2026-12-31; спек: `2026-12-31-oss-showcase-design.md`] | понять, что лаборатория выпустила; скопировать команду установки; открыть исходники или живое демо |
 | Контрибьютор (внешний) | [док: `CONTRIBUTING.md`] | добавить коллектор нового агента (~70 строк и тест) |
@@ -119,7 +119,7 @@ roadmap открыт и противоречит позиции «mirror, not a 
 | F18 | `--github <handle>` — звёзды (до 500 репо) | [код: `packages/cli/src/collectors/github.ts`; док: `METHODOLOGY.md` §7] |
 | F19 | Worker: `/`, `/leaderboard`, `/api/leaderboard`, `/api/percentile`, `/api/stats-badge`, `/api/submit`, `/api/contact`, `/u/<login>`, `/card`, `/og/`, `/story/`, `/api/health` | [код: `packages/worker/src/index.ts`, `routes/`] |
 | F20 | Строгая валидация payload (лишний ключ → отказ), sanity caps и проверки правдоподобия → `sus` (скрыт с борда), 5 submit/час | [код: `packages/worker/src/validation.ts`; док: `METHODOLOGY.md` §6] |
-| F21 | Сертификат «Certificate of Vibe Measurement», OG-картинка, вертикальная story-карточка 9:16 и Share to Stories | [спек: bureau-revamp; код: `packages/worker/src/routes/share.ts`, `og.ts`, `story.ts`] |
+| F21 | Профиль `/u/<login>` на линейке: score, его слагаемые, ранг, достижения; OG-картинка, вертикальная story-карточка 9:16 и Share to Stories | [спек: `2026-12-31-profile-ruler-design.md`; код: `packages/worker/src/routes/share.ts`, `og.ts`, `story.ts`, `scale.ts`] |
 | F22 | Сниппеты statusline: Claude Code, Starship, oh-my-posh, tmux, shell; один кэш-файл | [код: `integrations/statusline/`] |
 | F23 | Коллекторы Windsurf и Aider | [док: `README.md` roadmap, issues #3/#4] — не построено |
 | F24 | Командные лидерборды | [док: `README.md` roadmap] — не построено; см. § 8 |

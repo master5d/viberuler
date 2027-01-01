@@ -1,4 +1,4 @@
-// Copy buttons, the contact form, and /leaderboard landing on the board.
+// Copy buttons, the story button, the contact form, and /leaderboard landing on the board.
 (function () {
   var copied = document.getElementById('copied');
   document.querySelectorAll('[data-cmd]').forEach(function (b) {
@@ -18,6 +18,40 @@
     var board = document.getElementById('board');
     if (board) board.scrollIntoView();
   }
+
+  // Instagram and friends take a story only from the phone's share sheet. Where
+  // the browser cannot share files, the card is downloaded instead.
+  var story = document.getElementById('story');
+  if (story) story.addEventListener('click', async function () {
+    var note = document.getElementById('story-status');
+    note.textContent = 'Drawing the card';
+    story.disabled = true;
+    try {
+      var r = await fetch(story.dataset.img);
+      if (!r.ok) throw new Error('image');
+      var blob = await r.blob();
+      var file = new File([blob], 'viberuler-story.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], text: story.dataset.text });
+          note.textContent = '';
+          story.disabled = false;
+          return;
+        } catch (e) {
+          if (e.name === 'AbortError') { note.textContent = ''; story.disabled = false; return; }
+        }
+      }
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = file.name;
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000);
+      note.textContent = 'Saved as ' + file.name;
+    } catch (_) {
+      note.textContent = 'The card did not load. Check your connection and press again.';
+    }
+    story.disabled = false;
+  });
 
   var box = document.getElementById('contact');
   if (!box) return;

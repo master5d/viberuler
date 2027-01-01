@@ -1,20 +1,13 @@
 import type { Env } from '../index.js';
 import { leaderboard, totals, type BoardRow } from '../db.js';
 import { PROJECTS, type App, type ShelfItem, type Tool } from '../data/projects.js';
-import { fmtCompact, fmtInt } from '../format.js';
+import { countWord, escapeHtml, fmtCompact, fmtInt } from '../format.js';
 import { TOKENS, YEAR, htmlResponse, pageHtml, rulerHtml } from '../ruler.js';
-import { escapeHtml } from './share.js';
 
 const OWNER = 'master5d';
 
 const CSS = `
-.top{background:${TOKENS.yellow}}
-.bar{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center;justify-content:space-between;padding-block:18px 10px}
-.brand{font-size:24px;font-weight:850;font-stretch:72%;text-decoration:none;line-height:44px}
-.bar nav,.foot nav{display:flex;flex-wrap:wrap;gap:0 24px;font-size:16px;font-weight:600;line-height:44px}
 .hero{padding-top:40px}
-/* covers a hairline between the two yellow blocks on high-density screens */
-main>.top{margin-top:-1px}
 .lead{display:flex;flex-wrap:wrap;gap:24px 72px;align-items:flex-end;margin-bottom:28px}
 .lead h1{font-size:clamp(56px,8.6vw,124px)}
 .lead p{flex:1 1 320px;max-width:44ch;margin-bottom:6px;font-size:20px;line-height:1.45;font-weight:500;text-wrap:pretty}
@@ -29,9 +22,6 @@ h3 a:hover{text-decoration:underline;text-decoration-thickness:3px}
 .tool .meta{margin-top:10px}
 .tool .q{font-size:21px;line-height:1.35;font-weight:600;text-wrap:pretty}
 .tool .a{font-size:16px;line-height:1.5;color:${TOKENS.grey};text-wrap:pretty;margin-bottom:10px}
-.cmd{min-height:44px;padding:0 16px;border:0;border-radius:3px;background:${TOKENS.ink};color:#fff;font:400 15px 'JetBrains Mono',Consolas,monospace;cursor:pointer;text-align:left}
-.cmd:hover{background:${TOKENS.red}}
-.copied{min-height:24px;font-size:16px;font-weight:700}
 #apps{background:${TOKENS.band}}
 .shots{display:flex;flex-wrap:wrap;gap:48px 40px;margin:40px 0 56px}
 .shot{flex:1 1 440px;min-width:0;display:flex;flex-direction:column;gap:16px}
@@ -76,9 +66,6 @@ thead th{color:#B9BEC7;font-size:15px}
 .status.err{color:${TOKENS.red}}
 @media (max-width:720px){.sec{padding-block:64px}.bar nav{column-gap:16px}}
 `;
-
-const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
-const count = (n: number): string => WORDS[n] ?? String(n);
 
 const link = (href: string, text: string): string => `<a href="${escapeHtml(href)}">${escapeHtml(text)}</a>`;
 const cmd = (c: string): string => `<button type="button" class="cmd" data-cmd="${escapeHtml(c)}">${escapeHtml(c)}</button>`;
@@ -149,13 +136,13 @@ export async function handleHome(_req: Request, env: Env, _url: URL): Promise<Re
 <section class="top"><div class="wrap hero"><div class="lead"><h1>One lab,<br>one year,<br>one ruler</h1>
 <p>SOVRN is one person and a rack of agents. These are the ${PROJECTS.length} projects it has released as open source, each pinned to the day its repository opened. Every tick is a day of ${YEAR.year}; longer means more commits.</p></div>
 ${rulerHtml({ pins: true })}</div></section>
-<section id="tools" class="wrap sec"><h2>${count(tools.length)} tools that check before you trust</h2>
+<section id="tools" class="wrap sec"><h2>${countWord(tools.length)} tools that check before you trust</h2>
 <p class="intro">They all run on your own machine. Press a command to copy it.</p>
 ${tools.map(toolHtml).join('\n')}<p class="copied" role="status" id="copied"></p></section>
-<section id="apps"><div class="wrap sec"><h2>${count(apps.length)} apps for actual work</h2>
+<section id="apps"><div class="wrap sec"><h2>${countWord(apps.length)} apps for actual work</h2>
 <div class="shots">${withShot.map(shotHtml).join('\n')}</div>
 <div class="grid">${rest.map((p) => smallHtml(p, appMeta(p))).join('\n')}</div></div></section>
-<section id="shelf" class="wrap sec"><h2>${count(shelf.length)} things to read and reuse</h2>
+<section id="shelf" class="wrap sec"><h2>${countWord(shelf.length)} things to read and reuse</h2>
 <div class="grid">${shelf.map((p) => smallHtml(p, `<p class="meta">${p.note ? `${escapeHtml(p.note)}. ` : ''}${p.licence}</p>`)).join('\n')}</div></section>
 <section id="board"><div class="wrap"><div class="say"><h2>Measure your own rig</h2>
 <p>The board ranks tokens per dollar and what you shipped. ${standing(rows, t.users)}</p>${cmd('npx viberuler --submit')}</div>

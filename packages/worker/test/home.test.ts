@@ -41,7 +41,7 @@ describe('GET /', () => {
     expect(html.match(/<h1>/g)).toHaveLength(1);
     expect(html).toContain('<link rel="canonical" href="https://viberuler.dev/">');
     expect(html).toContain('property="og:image" content="https://viberuler.dev/img/og.png"');
-    expect(html).toContain('href="/favicon.svg?v=2"');
+    expect(html).toContain('href="/favicon.svg?v=3"');
     expect(html).not.toMatch(/undefined|NaN|\[object/);
   });
 
@@ -161,6 +161,6 @@ describe('every response', () => {
 
   it('links the favicon from share pages', async () => {
     await seed('master5d', 1, 6065);
-    expect(await page('/u/master5d')).toContain('href="/favicon.svg?v=2"');
+    expect(await page('/u/master5d')).toContain('href="/favicon.svg?v=3"');
   });
 });

@@ -1,11 +1,8 @@
-import { ImageResponse } from 'workers-og';
-import { fmtInt } from '../format.js';
+import { escapeHtml, fmtInt } from '../format.js';
 import type { Env } from '../index.js';
-import { gaugeHtml, PALETTE } from '../brand.js';
-import font from '../assets/JetBrainsMono-Regular.ttf';
+import { box, command, headline, pngResponse, rulerRow, sheet } from '../raster.js';
+import { TOKENS } from '../ruler.js';
 import { shareCardSchema, SANITY_CAPS, type ShareCardPayload } from '../validation.js';
-import { escapeHtml } from './share.js';
-
 
 export function sanitizeLabel(s: string): string {
   if (typeof s !== 'string') return '';
@@ -16,55 +13,31 @@ export function sanitizeLabel(s: string): string {
     .slice(0, 24);
 }
 
-export function cardCertificateHtml(data: ShareCardPayload): string {
-  const scoreDisplay = fmtInt(data.s);
-
-  const locLine =
-    data.loc > 0
-      ? `<div style="display:flex;font-size:24px;color:${PALETTE.green};margin-top:10px">${fmtInt(data.loc)} lines of code shipped</div>`
-      : '';
-
-  const hoursLine =
-    data.hours !== undefined && data.hours > 0
-      ? `<div style="display:flex;font-size:22px;color:${PALETTE.amber};margin-top:10px">${data.hours.toFixed(1)}h of your attention</div>`
-      : '';
-
-  const tokPerUsd =
-    data.tpu !== null && data.tpu > 0
-      ? `<div style="display:flex;font-size:28px;color:${PALETTE.amber};margin-top:10px">${fmtInt(data.tpu)} tokens per dollar</div>`
-      : '';
-  const tokPerLoc =
-    data.tpl !== null && data.tpl > 0
-      ? `<div style="display:flex;font-size:18px;color:${PALETTE.violet};margin-top:4px">${fmtInt(data.tpl)} tokens / line shipped</div>`
-      : '';
-
-  const metaParts: string[] = [];
-  if (data.streak > 0) metaParts.push(`${data.streak}-day streak`);
-  if (data.agents && data.agents.length > 0) {
-    const shown = data.agents.slice(0, 3).map(escapeHtml).join(' · ');
-    const extra = data.agents.length > 3 ? ` +${data.agents.length - 3}` : '';
-    metaParts.push(`${data.agents.length} agents in the stable: ${shown}${extra}`);
-  }
-  const metaLine = metaParts.length
-    ? `<div style="display:flex;font-size:18px;color:${PALETTE.ivory};margin-top:10px">${metaParts.join('   ·   ')}</div>`
-    : '';
-
-  return `
-    <div style="display:flex;flex-direction:column;justify-content:center;align-items:center;
-                width:1200px;height:630px;background:${PALETTE.base};color:${PALETTE.ivory};
-                font-family:'JetBrains Mono';padding:40px">
-      <div style="display:flex;font-size:26px;letter-spacing:4px;color:${PALETTE.violet}">CERTIFICATE OF VIBE MEASUREMENT</div>
-      <div style="display:flex;font-size:20px;letter-spacing:2px;color:${PALETTE.stamp};margin-top:10px;padding:4px 16px;border:1px solid ${PALETTE.stamp}">SELF-REPORTED · UNVERIFIED</div>
-      <div style="display:flex;font-size:84px;color:${PALETTE.green};margin:10px 0">${scoreDisplay}</div>
-      ${gaugeHtml(data.s, { compact: true })}
-      ${locLine}
-      ${hoursLine}
-      ${tokPerUsd}
-      ${tokPerLoc}
-      ${metaLine}
-      <div style="display:flex;font-size:18px;color:${PALETTE.muted};margin-top:20px">— The Bureau · calibrated to ±0.001 vibes</div>
-      <div style="display:flex;font-size:18px;color:${PALETTE.muted};margin-top:8px">npx viberuler</div>
-    </div>`;
+/** 1200x630 from the numbers in the link itself. Nobody checked them, and it says so. */
+export function cardHtml(data: ShareCardPayload): string {
+  const agents = data.agents ?? [];
+  const facts = [
+    data.loc > 0 ? `${fmtInt(data.loc)} lines of code` : '',
+    data.tpu ? `${fmtInt(data.tpu)} tokens per dollar` : '',
+    data.tpl ? `${fmtInt(data.tpl)} tokens per line` : '',
+    data.streak > 0 ? `${fmtInt(data.streak)}-day streak` : '',
+    data.hours ? `${data.hours.toFixed(1)}h of your attention` : '',
+  ].filter(Boolean);
+  const line = (items: string[]): string => (items.length ? box('font-size:27px;margin-top:8px', items.join(', ')) : '');
+  return sheet(
+    1200, 630, 64,
+    box(
+      'flex-direction:column;align-items:flex-start',
+      box(`font-size:26px;background:${TOKENS.red};color:#fff;padding:8px 18px;margin-bottom:18px`, 'SELF-REPORTED · UNVERIFIED') +
+        headline([`This rig measures ${fmtInt(data.s)}`], 1072, 124),
+    ) +
+      rulerRow(data.s, 1058) +
+      box(
+        'justify-content:space-between;align-items:flex-end',
+        box('flex-direction:column', line(facts.slice(0, 2)) + line(facts.slice(2)) + line(agents.length ? [agents.map(escapeHtml).join(', ')] : [])) +
+          command(24),
+      ),
+  );
 }
 
 function base64urlDecode(str: string): string {
@@ -134,15 +107,5 @@ export async function handleCard(_request: Request, _env: Env, url: URL): Promis
     ...(sanitizedAgents && sanitizedAgents.length > 0 ? { agents: sanitizedAgents } : {}),
   };
 
-  const html = cardCertificateHtml(clampedData);
-  const img = new ImageResponse(html, {
-    width: 1200,
-    height: 630,
-    fonts: [{ name: 'JetBrains Mono', data: font as unknown as ArrayBuffer, weight: 400, style: 'normal' }],
-  });
-
-  const headers = new Headers(img.headers);
-  headers.set('cache-control', 'public, max-age=300');
-  headers.set('content-type', 'image/png');
-  return new Response(img.body, { status: img.status, headers });
+  return pngResponse(cardHtml(clampedData), 1200, 630, 'public, max-age=300');
 }

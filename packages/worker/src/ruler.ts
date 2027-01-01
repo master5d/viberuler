@@ -1,8 +1,8 @@
 // The showcase look, shared by the home page and the year report: yellow ruler,
-// one tick per day. The Bureau look (brand.ts) stays on certificates and cards.
+// one tick per day. Profiles and share images measure a score on it (scale.ts).
 import { PROJECTS, type Project } from './data/projects.js';
 import year from './data/year-2026.json';
-import { escapeHtml } from './routes/share.js';
+import { escapeHtml } from './format.js';
 
 export const YEAR = year;
 
@@ -68,6 +68,15 @@ h1,h2,h3,p{margin:0}
 .wrap{max-width:1360px;margin:0 auto;padding-inline:clamp(20px,4.7vw,64px)}
 h1{font-weight:900;font-stretch:66%;line-height:.88;letter-spacing:-.01em}
 h2{font-size:clamp(44px,11vw,56px);line-height:.98;font-weight:850;font-stretch:72%;text-wrap:balance}
+.top{background:${TOKENS.yellow}}
+.bar{display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center;justify-content:space-between;padding-block:18px 10px}
+.brand{font-size:24px;font-weight:850;font-stretch:72%;text-decoration:none;line-height:44px}
+.bar nav,.foot nav{display:flex;flex-wrap:wrap;gap:0 24px;font-size:16px;font-weight:600;line-height:44px}
+/* covers a hairline between the two yellow blocks on high-density screens */
+main>.top{margin-top:-1px}
+.cmd{min-height:44px;padding:0 16px;border:0;border-radius:3px;background:${TOKENS.ink};color:#fff;font:400 15px 'JetBrains Mono',Consolas,monospace;cursor:pointer;text-align:left}
+.cmd:hover{background:${TOKENS.red}}
+.copied{min-height:24px;font-size:16px;font-weight:700}
 .tape{overflow-x:auto;overflow-y:hidden}
 .tape-in{min-width:940px;padding-right:28px}
 .pins{position:relative;height:200px;margin:0;padding:0;list-style:none}
@@ -85,6 +94,7 @@ h2{font-size:clamp(44px,11vw,56px);line-height:.98;font-weight:850;font-stretch:
 .stop::before{content:'';display:block;width:12px;height:100%;background:${TOKENS.red};transition:width .15s ease-out}
 .stop:hover::before,.stop:focus-visible::before{width:26px}
 @media (max-width:720px){.tape{direction:rtl}.tape-in{direction:ltr}}
+::selection{background:${TOKENS.ink};color:${TOKENS.yellow}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.stop::before{transition:none}}
 `;
 
@@ -93,13 +103,22 @@ export interface PageMeta {
   description: string;
   path: string;
   css: string;
+  /** Path of the link preview, 1200x630. Defaults to the year ruler. */
+  image?: { path: string; alt: string };
 }
 
 const ORIGIN = 'https://viberuler.dev';
 
+/** The icon is cached as immutable, so a new drawing needs a new number. */
+const FAVICON = 3;
+
 export function pageHtml(meta: PageMeta, body: string): string {
   const t = escapeHtml(meta.title);
   const d = escapeHtml(meta.description);
+  const image = meta.image ?? {
+    path: '/img/og.png',
+    alt: `A yellow ruler of ${year.year} with one tick per day and ${PROJECTS.length} projects pinned to their release dates`,
+  };
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -110,15 +129,16 @@ export function pageHtml(meta: PageMeta, body: string): string {
 <meta name="theme-color" content="${TOKENS.yellow}">
 <link rel="canonical" href="${ORIGIN}${meta.path}">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="viberuler.dev">
 <meta property="og:title" content="${t}">
 <meta property="og:description" content="${d}">
 <meta property="og:url" content="${ORIGIN}${meta.path}">
-<meta property="og:image" content="${ORIGIN}/img/og.png">
+<meta property="og:image" content="${ORIGIN}${escapeHtml(image.path)}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A yellow ruler of ${year.year} with one tick per day and ${PROJECTS.length} projects pinned to their release dates">
+<meta property="og:image:alt" content="${escapeHtml(image.alt)}">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=${FAVICON}">
 <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <style>${BASE_CSS}${meta.css}</style>
 <script src="/site.js" defer></script>
@@ -136,9 +156,9 @@ const CSP = [
   "connect-src 'self'", "form-action 'self'", "base-uri 'none'", "frame-ancestors 'none'",
 ].join('; ');
 
-export function htmlResponse(html: string, cacheControl: string): Response {
+export function htmlResponse(html: string, cacheControl: string, status = 200): Response {
   return new Response(html, {
-    status: 200,
+    status,
     headers: {
       'content-type': 'text/html; charset=utf-8',
       // no-transform: otherwise Cloudflare adds its analytics script, a third-party request.

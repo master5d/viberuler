@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { exports } from 'cloudflare:workers';
-import { cardCertificateHtml, handleCard, sanitizeLabel } from '../src/routes/card.js';
+import { cardHtml, handleCard, sanitizeLabel } from '../src/routes/card.js';
 
 function encodeData(obj: unknown): string {
   const json = JSON.stringify(obj);
@@ -109,9 +109,9 @@ describe('GET /card route', () => {
   });
 });
 
-describe('cardCertificateHtml', () => {
+describe('cardHtml', () => {
   it('renders unverified band and attention hours, omits rank and percentile', () => {
-    const html = cardCertificateHtml({
+    const html = cardHtml({
       v: '0.7.0',
       s: 3101,
       tpu: 6500000,
@@ -124,13 +124,12 @@ describe('cardCertificateHtml', () => {
 
     expect(html).toContain('SELF-REPORTED · UNVERIFIED');
     expect(html).toContain('12.4h of your attention');
-    expect(html).toContain('277,690 lines of code shipped');
+    expect(html).toContain('277,690 lines of code');
     expect(html).toContain('6,500,000 tokens per dollar');
-    expect(html).toContain('42 tokens / line shipped');
+    expect(html).toContain('42 tokens per line');
     expect(html).toContain('14-day streak');
-    expect(html).toContain('2 agents in the stable: Claude Code · Codex');
-    expect(html).not.toContain('GLOBAL RANK');
-    expect(html).not.toContain('The Bureau certifies:');
+    expect(html).toContain('Claude Code, Codex');
+    expect(html).not.toMatch(/on the board|certified|@|Token Burner/i);
     expect(html).not.toContain('percentile');
   });
 });

@@ -74,7 +74,12 @@ and `prs_merged` are counts derived from `git log` across all your scanned repos
 integers, no messages or repo names. `agents` is the list of coding-agent
 **names** detected on your machine (e.g. `Claude Code`, `Codex`, `Cline`,
 `Gemini CLI`, `Cursor`) — a display-only toolchain flex shown on your
-certificate. No file paths, repo names, code, or prompts are ever sent.
+profile page. No file paths, repo names, code, or prompts are ever sent.
+
+Your public page `/u/<login>` and its share images show these fields, including your
+token total, number of projects, achievements and the `breakdown` of the score. The page
+does not print `cost_usd`, but it is not a secret: your tokens divided by your tokens per
+dollar give it.
 Older clients omit the newer fields; the server stores them as null.
 
 The server validates this shape **strictly** ([`packages/worker/src/validation.ts`](packages/worker/src/validation.ts)) — a payload with any extra key is rejected, so even a modified client can't smuggle more data into our database.

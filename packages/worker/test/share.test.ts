@@ -1,119 +1,135 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { env, exports } from 'cloudflare:workers';
-import { upsertUser, insertScore } from '../src/db.js';
-import { escapeHtml } from '../src/routes/share.js';
+import { upsertUser, insertScore, type ScoreInput } from '../src/db.js';
+import { escapeHtml } from '../src/format.js';
+import { PARTS } from './helpers.js';
+
+const CLEAN: ScoreInput = {
+  vibe_score: 7772, loc: 2_805_937, projects: 48, tokens: 38_437_923_081, cost_usd: 12_302.17,
+  tok_per_usd: 3_124_488, tok_per_loc: 13_699, streak_days: 207, feats_shipped: 6963, prs_merged: 260,
+  agents: ['Claude Code', 'Codex', 'Gemini CLI'],
+  achievements: ['token-billionaire', 'polyglot'], breakdown: PARTS, client_version: '0.13.0',
+};
+
+async function add(id: number, login: string, over: Partial<ScoreInput> = {}, sus = false): Promise<void> {
+  const u = await upsertUser(env.DB, { gh_id: id, gh_login: login, avatar_url: null, gh_created_at: null });
+  await insertScore(env.DB, u, { ...CLEAN, ...over }, sus);
+}
+const get = (login: string): Promise<Response> => exports.default.fetch(`https://viberuler.dev/u/${login}`);
+const page = async (login: string): Promise<string> => (await get(login)).text();
 
 beforeEach(async () => {
   await env.DB.prepare('DELETE FROM scores').run();
   await env.DB.prepare('DELETE FROM users').run();
-  const a = await upsertUser(env.DB, { gh_id: 1, gh_login: 'master5d', avatar_url: null, gh_created_at: null });
-  await insertScore(env.DB, a, {
-    vibe_score: 3101, loc: 312441, projects: 47, tokens: 1_200_000_000, cost_usd: 184.2,
-    tok_per_usd: 6_500_000, tok_per_loc: 8400, streak_days: 32, feats_shipped: 57, prs_merged: 12,
-    agents: ['Claude Code', 'Codex', 'Gemini CLI'],
-    achievements: ['token-billionaire'], breakdown: {}, client_version: '0.1.0',
-  }, false);
+  await add(1, 'master5d');
 });
 
 describe('GET /u/:login', () => {
-  it('renders the certificate page with score, rank, og meta and CTA', async () => {
-    const res = await exports.default.fetch('https://viberuler.dev/u/master5d');
-    expect(res.status).toBe(200);
-    expect(res.headers.get('content-type')).toContain('text/html');
-    const html = await res.text();
-    expect(html).toContain('master5d');
-    expect(html).toContain('3,101');
-    expect(html).toContain('npx viberuler');
-    expect(html).toContain('og:image');
-    expect(html).toContain('/og/master5d/');
-    expect(html).toMatch(/\/og\/master5d\/\d+\.png/); // version is a path segment (not ?query) so LinkedIn treats it as an image and re-fetches after re-submit
+  it('says the score, the rank, the next rank and the place', async () => {
+    const html = await page('master5d');
+    expect(html).toContain('<h1><span>@master5d</span> <span>measures 7,772</span></h1>');
+    expect(html).toContain('Certified GIGACHAD SHIPPER, 228 points short of Singularity Adjacent. First on a board of one.');
+    await add(2, 'faster', { vibe_score: 8100 });
+    expect(await page('master5d')).toContain('Number 2 of 2 on the board.');
+    expect(await page('faster')).toContain('Certified Singularity Adjacent, the top of the scale.');
+  });
+
+  it('lays the parts end to end and the last one ends at the red stop', async () => {
+    const html = await page('master5d');
+    const bars = [...html.matchAll(/--s:([\d.]+)%;--w:([\d.]+)%/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
+    expect(bars).toHaveLength(6);
+    bars.slice(1).forEach(([s], i) => expect(s).toBeCloseTo(bars[i]![0] + bars[i]![1], 1));
+    const stop = Number(html.match(/--x:([\d.]+)%/)![1]);
+    expect(bars[5]![0] + bars[5]![1]).toBeCloseTo(stop, 1);
+    expect(html).toContain('<b>3,448</b> 2,805,937 lines of code');
+    expect(html).toContain('<b>570</b> 3,124,488 tokens per dollar');
+  });
+
+  it('falls back to plain numbers when the breakdown does not add up', async () => {
+    await add(2, 'old', { breakdown: {} });
+    const html = await page('old');
+    expect(html).not.toContain('class="parts"');
+    expect(html).toContain('<dt>Lines of code</dt><dd>2,805,937</dd>');
+    expect(html).toContain('<dt>Days in a row</dt><dd>207</dd>');
+  });
+
+  it('shows what shipped, the agents and the achievements with their rules', async () => {
+    const html = await page('master5d');
+    expect(html).toContain('<dt>Features</dt><dd>6,963</dd>');
+    expect(html).toContain('<dt>Pull requests merged</dt><dd>260</dd>');
+    expect(html).toContain('<dt>Tokens for each line of code</dt><dd>13,699</dd>');
+    expect(html).toContain('Claude Code, Codex, Gemini CLI');
+    expect(html).toContain('<h2>Two achievements</h2>');
+    expect(html).toContain('<dt>Polyglot</dt><dd>five languages or more</dd>');
+  });
+
+  it('never shows the cost in dollars', async () => {
+    expect(await page('master5d')).not.toMatch(/12,302|12302/);
+  });
+
+  it('leaves out what is not known', async () => {
+    await add(2, 'bare', {
+      vibe_score: 900, loc: 0, tok_per_usd: null, tok_per_loc: null, streak_days: null, feats_shipped: null,
+      prs_merged: null, agents: null, achievements: [], breakdown: {},
+    });
+    const html = await page('bare');
+    expect(html).not.toMatch(/Lines of code|lines of code|Features|achievement|Agents on the rig|undefined|NaN|null/);
+  });
+
+  it('carries its own link preview and a story card, both versioned by submission', async () => {
+    const html = await page('master5d');
+    // The version is a path segment, not a ?query, so LinkedIn treats it as an image.
+    expect(html).toMatch(/property="og:image" content="https:\/\/viberuler\.dev\/og\/master5d\/\d+-\d+\.png"/);
+    expect(html).toMatch(/data-img="\/story\/master5d\/\d+-\d+\.png"/);
     expect(html).toContain('summary_large_image');
-    expect(html).toContain('GLOBAL RANK #1');
-    // rich preview so LinkedIn/Slack/Discord render a card, not a bare link
-    expect(html).toContain('property="og:description"');
-    expect(html).toContain('property="og:type"');
-    expect(html).toContain('property="og:image:width"');
-    expect(html).toMatch(/og:description" content="VIBE 3,101[^"]*312,441 lines shipped/);
-    // story/reels share: button + path-versioned vertical image + Web Share script
-    expect(html).toContain('Share to Stories');
-    expect(html).toMatch(/\/story\/master5d\/\d+\.png/);
-    expect(html).toContain('navigator.share');
-    expect(html).toContain('wa.me');
-    // ship outcomes on the certificate
-    expect(html).toContain('57 features shipped');
-    expect(html).toContain('12 PRs merged');
+    expect(html).toMatch(/og:description" content="VIBE 7,772[^"]*2,805,937 lines of code/);
+    expect(html).toContain('rel="canonical" href="https://viberuler.dev/u/master5d"');
+    expect(html).toContain('https://wa.me/?text=');
+    expect(html).toContain('data-cmd="npx viberuler"');
   });
 
-  it('renders the certificate framing: subject, tier, paper texture', async () => {
-    const res = await exports.default.fetch('https://viberuler.dev/u/master5d');
+  it('keeps the strict policy of the home page: no inline script, no other host', async () => {
+    const res = await get('master5d');
+    expect(res.headers.get('content-security-policy')).toContain("script-src 'self'");
     const html = await res.text();
-    expect(html).toContain('subject');
-    expect(html).toContain('master5d');
-    expect(html).toContain('The Bureau certifies: TOKEN BURNER');
-    expect(html).toContain('.paper');
-    expect(html).toContain('312,441 lines of code shipped');
-    expect(html).toContain('32-day streak');
-    expect(html).toContain('3 agents in the stable: Claude Code · Codex · Gemini CLI');
-    expect(html).toContain('tokens per dollar');
-    expect(html).toContain('6,500,000');
+    expect(html).not.toMatch(/ on[a-z]+="/);
+    expect(html.match(/<script/g)).toHaveLength(1);
+    expect(html).not.toMatch(/(src|srcset)="https?:/);
   });
 
-  it('404 page for unknown login still sells the CTA, Bureau voice', async () => {
-    const res = await exports.default.fetch('https://viberuler.dev/u/ghost');
+  it('escapes agent names', async () => {
+    await add(2, 'xss', { agents: ['<img src=x>'] });
+    const html = await page('xss');
+    expect(html).toContain('&lt;img src=x&gt;');
+    expect(html).not.toContain('<img src=x>');
+  });
+
+  it('renders the highest accepted score on a stretched ruler', async () => {
+    await add(2, 'huge', { vibe_score: 50_000, breakdown: {} });
+    const html = await page('huge');
+    expect(html).toContain('measures 50,000');
+    expect(Number(html.match(/--x:([\d.]+)%/)![1])).toBeLessThan(100);
+    expect(html).not.toContain('Token Burner');
+  });
+
+  it('404 for an unknown login still offers the command, and repeats only a real login', async () => {
+    const res = await get('ghost');
     expect(res.status).toBe(404);
     const html = await res.text();
+    expect(html).toContain('@ghost');
+    expect(html).toContain('is not measured yet');
     expect(html).toContain('npx viberuler');
-    expect(html).toContain('subject not on file');
+    const odd = await page('%3Cscript%3Ealert(1)%3C%2Fscript%3E');
+    expect(odd).toContain('This coder');
+    expect(odd).not.toContain('alert(1)');
+    expect((await get('%E0%A4%A')).status).toBe(404);
   });
 
-  it('sus rows do not expose the inflated score on the share page', async () => {
-    const b = await upsertUser(env.DB, { gh_id: 2, gh_login: 'cheater', avatar_url: null, gh_created_at: null });
-    await insertScore(env.DB, b, {
-      vibe_score: 999999, loc: 1, projects: 1, tokens: 1000, cost_usd: 1,
-      tok_per_usd: 1000, achievements: [], breakdown: {}, client_version: '0.1.0',
-    }, true);
-    const res = await exports.default.fetch('https://viberuler.dev/u/cheater');
-    const html = await res.text();
-    expect(html).toContain('UNDER REVIEW');
-    expect(html).toContain('PENDING CERTIFICATION');
-    expect(html).not.toContain('999,999');
-    expect(html).not.toContain('tokens per dollar');
-    expect(html).not.toContain('per line');
-    expect(html).not.toContain('lines of code shipped');
-    expect(html).not.toContain('day streak');
-    expect(html).not.toContain('agents in the stable');
-    expect(html).not.toContain('TOKEN BURNER');
-    expect(html).not.toContain('GLOBAL RANK');
-  });
-
-  it('shows tok/line shipped for a clean row', async () => {
-    const res = await exports.default.fetch('https://viberuler.dev/u/master5d');
-    const html = await res.text();
-    expect(html).toContain('8,400');
-    expect(html).toContain('per line');
-  });
-
-  it('hides "lines of code shipped" (card + og:description) when loc is 0', async () => {
-    const z = await upsertUser(env.DB, { gh_id: 9, gh_login: 'zeroloc', avatar_url: null, gh_created_at: null });
-    await insertScore(env.DB, z, {
-      vibe_score: 900, loc: 0, projects: 1, tokens: 500_000, cost_usd: 1,
-      tok_per_usd: 500_000, tok_per_loc: null, achievements: [], breakdown: {}, client_version: '0.3.2',
-    }, false);
-    const html = await (await exports.default.fetch('https://viberuler.dev/u/zeroloc')).text();
-    expect(html).not.toContain('lines of code shipped');
-    expect(html).not.toContain('lines shipped'); // og:description too
-    expect(html).not.toContain('0 lines');
-  });
-
-  it('hides tok/line for a sus row even when tok_per_loc is set', async () => {
-    const b = await upsertUser(env.DB, { gh_id: 3, gh_login: 'cheater2', avatar_url: null, gh_created_at: null });
-    await insertScore(env.DB, b, {
-      vibe_score: 999999, loc: 1, projects: 1, tokens: 1000, cost_usd: 1,
-      tok_per_usd: 1000, tok_per_loc: 500, achievements: [], breakdown: {}, client_version: '0.1.0',
-    }, true);
-    const html = await (await exports.default.fetch('https://viberuler.dev/u/cheater2')).text();
-    expect(html).toContain('UNDER REVIEW');
-    expect(html).not.toContain('per line');
+  it('a row under review shows no number, no rank and nothing to share', async () => {
+    await add(2, 'cheater', { vibe_score: 999_999 }, true);
+    const html = await page('cheater');
+    expect(html).toContain('is under review');
+    expect(html).not.toMatch(/999,999|2,805,937|13,699|6,963|Certified|class="at|class="parts"|achievements|id="story"|wa\.me/);
   });
 });
 
@@ -125,10 +141,7 @@ describe('escapeHtml', () => {
 
 describe('GET /api/stats-badge', () => {
   it('returns shields endpoint schema', async () => {
-    const res = await exports.default.fetch('https://viberuler.dev/api/stats-badge');
-    const body = (await res.json()) as any;
-    expect(body.schemaVersion).toBe(1);
-    expect(body.label).toBe('tokens benchmarked');
-    expect(body.message).toBe('1.2B');
+    const body = (await (await exports.default.fetch('https://viberuler.dev/api/stats-badge')).json()) as any;
+    expect(body).toMatchObject({ schemaVersion: 1, label: 'tokens benchmarked', message: '38.4B' });
   });
 });
