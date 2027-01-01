@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { env, exports } from 'cloudflare:workers';
 import { upsertUser, insertScore } from '../src/db.js';
 import worker, { type Env } from '../src/index.js';
+import { LAB } from '../src/data/lab.js';
 import { PROJECTS } from '../src/data/projects.js';
 
 beforeEach(async () => {
@@ -43,6 +44,16 @@ describe('GET /', () => {
     expect(html).toContain('property="og:image" content="https://viberuler.dev/img/og.png"');
     expect(html).toContain('href="/favicon.svg?v=3"');
     expect(html).not.toMatch(/undefined|NaN|\[object/);
+  });
+
+  it('carries the lab record: one tick per judged hypothesis, and a link to the author', async () => {
+    const html = await page();
+    const lab = html.slice(html.indexOf('id="lab"'), html.indexOf('id="board"'));
+    expect(lab.match(/<i( class="kept")?><\/i>/g)).toHaveLength(LAB.hypotheses.judged);
+    expect(lab.match(/<i class="kept">/g)).toHaveLength(LAB.hypotheses.kept);
+    for (const r of LAB.rules) expect(lab).toContain(r.title);
+    expect(html).toContain('<a href="#lab">Lab</a>');
+    expect(html.match(/<a rel="me" href="https:\/\/mamaev\.coach\/">/g)).toHaveLength(2);
   });
 
   it('loads nothing from another host and runs no inline script', async () => {

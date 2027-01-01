@@ -124,7 +124,7 @@ roadmap открыт и противоречит позиции «mirror, not a 
 | F23 | Коллекторы Windsurf и Aider | [док: `README.md` roadmap, issues #3/#4] — не построено |
 | F24 | Командные лидерборды | [док: `README.md` roadmap] — не построено; см. § 8 |
 | F25 | Самостоятельное удаление `DELETE /api/me` | [док: `PRIVACY.md` «Data deletion»] — не построено, сейчас удаление по issue |
-| F26 | Витрина `/`: линейка года, 13 проектов из одного списка, лидерборд, форма связи | [код: `packages/worker/src/data/projects.ts`, `ruler.ts`, `routes/home.ts`] |
+| F26 | Витрина `/`: линейка года, 13 проектов из одного списка, раздел лабы (летопись переехала с mamaev.coach, слово владельца 2026-12-31), лидерборд, форма связи, ссылка на автора | [код: `packages/worker/src/data/projects.ts`, `data/lab.ts`, `ruler.ts`, `routes/home.ts`] |
 | F27 | Скрытый отчёт года `/2026` за красным упором линейки; в меню и sitemap его нет | [код: `packages/worker/src/routes/year.ts`] |
 | F28 | `--author-email` (повторяемый) — коммиты под старыми адресами; адреса не покидают машину | [код: `packages/cli/src/collectors/git.ts`] |
 | F29 | После обычного скана в терминале — вопрос «Publish this on the public board?», Enter = да; `--no-submit`, `--json`, `--share`, `--since`, CI, нет терминала или данных → без вопроса и без отправки | [owner 2026-12-31; код: `packages/cli/src/ask.ts`, `cli.ts`] |

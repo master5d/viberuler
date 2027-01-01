@@ -2,6 +2,7 @@ import type { Env } from '../index.js';
 import { leaderboard, totals, type BoardRow } from '../db.js';
 import { PROJECTS, type App, type ShelfItem, type Tool } from '../data/projects.js';
 import { countWord, escapeHtml, fmtCompact, fmtInt } from '../format.js';
+import { AUTHOR_URL, LAB } from '../data/lab.js';
 import { TOKENS, YEAR, htmlResponse, pageHtml, rulerHtml } from '../ruler.js';
 
 const OWNER = 'master5d';
@@ -35,6 +36,19 @@ h3 a:hover{text-decoration:underline;text-decoration-thickness:3px}
 .small h3{font-size:26px;line-height:1.05}
 .small .t{font-size:16px;line-height:1.5;text-wrap:pretty}
 #shelf h2{margin-bottom:40px}
+#lab{background:${TOKENS.yellow}}
+#lab .since{margin:20px 0 56px;font-size:20px;line-height:1.45;font-weight:500;max-width:52ch;text-wrap:pretty}
+.verdicts{display:flex;height:115px;border-top:3px solid ${TOKENS.ink}}
+.verdicts i{flex:1}
+.verdicts i::before{content:'';display:block;width:3px;height:44px;background:${TOKENS.ink}}
+.verdicts .kept::before{width:10px;height:112px}
+.judged{display:flex;flex-wrap:wrap;gap:6px 32px;margin:12px 0 56px;font-size:18px;line-height:1.4}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:40px}
+.rules div{border-top:2px solid ${TOKENS.ink};padding-top:18px}
+.rules h3{font-size:30px;margin-bottom:12px}
+.rules p{font-size:17px;line-height:1.5;text-wrap:pretty}
+.by{margin-top:56px;font-size:20px;line-height:1.5;font-weight:500}
+.by a{font-weight:800}
 #board{background:${TOKENS.ink};color:#fff}
 #board a:hover{color:${TOKENS.yellow}}
 #board :focus-visible{outline-color:${TOKENS.yellow}}
@@ -64,7 +78,7 @@ thead th{color:#B9BEC7;font-size:15px}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .status{min-height:24px;font-weight:700}
 .status.err{color:${TOKENS.red}}
-@media (max-width:720px){.sec{padding-block:64px}.bar nav{column-gap:16px}}
+@media (max-width:720px){.verdicts i::before{width:2px}.verdicts .kept::before{width:5px}.sec{padding-block:64px}.bar nav{column-gap:16px}}
 `;
 
 const link = (href: string, text: string): string => `<a href="${escapeHtml(href)}">${escapeHtml(text)}</a>`;
@@ -109,6 +123,17 @@ function boardHtml(rows: BoardRow[]): string {
   return `<table><thead><tr><th scope="col">#</th><th scope="col">Coder</th><th scope="col" class="n">VIBE score</th><th scope="col" class="n">Tokens per $</th></tr></thead><tbody>${body}${you}</tbody></table>`;
 }
 
+function labHtml(): string {
+  const { judged, kept } = LAB.hypotheses;
+  const ticks = Array.from({ length: judged }, (_, i) => (i < kept ? '<i class="kept"></i>' : '<i></i>')).join('');
+  return `<section id="lab"><div class="wrap sec"><h2>The lab behind it</h2>
+<p class="since">SOVRN has been running since ${LAB.since}. Agents do most of the work, one person sets the rules and answers for the result.</p>
+<div class="verdicts" role="img" aria-label="${judged} hypotheses judged, ${kept} survived">${ticks}</div>
+<p class="judged"><b>${judged} trading hypotheses judged, ${kept} survived.</b><span>The pass mark is written before the data arrives. These are verdicts, not returns.</span></p>
+<div class="rules">${LAB.rules.map((x) => `<div><h3>${escapeHtml(x.title)}</h3><p>${escapeHtml(x.text)}</p></div>`).join('')}</div>
+<p class="by">Built by Alexander Mamaev, who also drives, coaches, teaches and collects: <a rel="me" href="${AUTHOR_URL}">mamaev.coach</a></p></div></section>`;
+}
+
 const CONTACT = `<details class="contact" id="contact"><summary>Write to us</summary>
 <form id="contact-form" method="post" action="/api/contact" novalidate>
 <label>Name, if you like<input name="name" type="text" maxlength="100" autocomplete="name"></label>
@@ -131,7 +156,7 @@ export async function handleHome(_req: Request, env: Env, _url: URL): Promise<Re
   const docs = 'https://github.com/master5d/viberuler/blob/master';
 
   const body = `<header class="top"><div class="wrap bar"><a class="brand" href="/">viberuler.dev</a>
-<nav aria-label="Sections"><a href="#tools">Tools</a><a href="#apps">Apps</a><a href="#shelf">Shelf</a><a href="#board">Leaderboard</a><a href="https://github.com/${OWNER}">GitHub</a></nav></div></header>
+<nav aria-label="Sections"><a href="#tools">Tools</a><a href="#apps">Apps</a><a href="#shelf">Shelf</a><a href="#lab">Lab</a><a href="#board">Leaderboard</a><a href="https://github.com/${OWNER}">GitHub</a></nav></div></header>
 <main>
 <section class="top"><div class="wrap hero"><div class="lead"><h1>One lab,<br>one year,<br>one ruler</h1>
 <p>SOVRN is one person and a rack of agents. These are the ${PROJECTS.length} projects it has released as open source, each pinned to the day its repository opened. Every tick is a day of ${YEAR.year}; longer means more commits.</p></div>
@@ -144,12 +169,13 @@ ${tools.map(toolHtml).join('\n')}<p class="copied" role="status" id="copied"></p
 <div class="grid">${rest.map((p) => smallHtml(p, appMeta(p))).join('\n')}</div></div></section>
 <section id="shelf" class="wrap sec"><h2>${countWord(shelf.length)} things to read and reuse</h2>
 <div class="grid">${shelf.map((p) => smallHtml(p, `<p class="meta">${p.note ? `${escapeHtml(p.note)}. ` : ''}${p.licence}</p>`)).join('\n')}</div></section>
+${labHtml()}
 <section id="board"><div class="wrap"><div class="say"><h2>Measure your own rig</h2>
 <p>The board ranks tokens per dollar and what you shipped. ${standing(rows, t.users)}</p>${cmd('npx viberuler --submit')}</div>
 <div class="rows">${boardHtml(rows)}</div></div></section>
 </main>
 <footer class="wrap foot"><div class="line"><p>The VIBE score is scientifically meaningless. The arithmetic behind it is not.</p>
-<nav aria-label="Documents"><a href="${docs}/METHODOLOGY.md">Methodology</a><a href="${docs}/PRIVACY.md">Privacy</a><a href="/api/leaderboard">API</a></nav></div>
+<nav aria-label="Documents"><a href="${docs}/METHODOLOGY.md">Methodology</a><a href="${docs}/PRIVACY.md">Privacy</a><a href="/api/leaderboard">API</a><a rel="me" href="${AUTHOR_URL}">mamaev.coach</a></nav></div>
 ${CONTACT}</footer>`;
 
   return htmlResponse(
